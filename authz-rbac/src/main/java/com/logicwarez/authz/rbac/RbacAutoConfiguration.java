@@ -99,6 +99,8 @@ public class RbacAutoConfiguration {
                 ctx.roles().stream().toList(), ctx.permissions().stream().toList(),
                 ctx.operationalRoles().entrySet().stream()
                         .map(r -> new SessionContext.Role(r.getKey(), r.getValue())).toList(),
-                ctx.currentRole());
+                ctx.currentRole(),
+                ctx.baseRoles().entrySet().stream()
+                        .map(r -> new SessionContext.Role(r.getKey(), r.getValue())).toList());
     }
 }

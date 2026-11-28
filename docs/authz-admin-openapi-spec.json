@@ -570,6 +570,9 @@
       "RoleCreateRequest" : {
         "type" : "object",
         "properties" : {
+          "base" : {
+            "type" : "boolean"
+          },
           "code" : {
             "type" : "string",
             "pattern" : "^[A-Z][A-Z0-9_]{1,99}$"
@@ -594,6 +597,9 @@
       "RoleUpdateRequest" : {
         "type" : "object",
         "properties" : {
+          "base" : {
+            "type" : "boolean"
+          },
           "description" : {
             "type" : "string",
             "maxLength" : 255,
@@ -619,6 +625,9 @@
       "RoleView" : {
         "type" : "object",
         "properties" : {
+          "base" : {
+            "type" : "boolean"
+          },
           "code" : {
             "type" : "string"
           },

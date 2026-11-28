@@ -29,7 +29,7 @@ public class RbacAdminRepository {
     public record UserRow(UUID id, String username, String email, boolean active) {
     }
 
-    record RoleRow(String code, String description, boolean system, int version, String permission) {
+    record RoleRow(String code, String description, boolean system, boolean base, int version, String permission) {
     }
 
     record TenantUserRow(String username, String email, boolean active, String role) {
@@ -62,7 +62,7 @@ public class RbacAdminRepository {
     // --- Ruoli ---
 
     private static final String SELECT_ROLES = """
-            SELECT r.role_code, r.description, r.is_system, r.version, p.permission_code
+            SELECT r.role_code, r.description, r.is_system, r.is_base, r.version, p.permission_code
               FROM app_role r
               LEFT JOIN role_permission rp ON rp.role_id = r.id
               LEFT JOIN app_permission p   ON p.id = rp.permission_id
@@ -91,21 +91,23 @@ public class RbacAdminRepository {
                 .collect(Collectors.toMap(RoleView::code, RoleView::permissions));
     }
 
-    public void insertRole(String code, String description) {
-        jdbc.sql("INSERT INTO app_role (role_code, description) VALUES (:code, :description)")
+    public void insertRole(String code, String description, boolean base) {
+        jdbc.sql("INSERT INTO app_role (role_code, description, is_base) VALUES (:code, :description, :base)")
                 .param("code", code)
                 .param("description", description)
+                .param("base", base)
                 .update();
     }
 
     /** @return false se la version non corrisponde (modifica concorrente) */
-    public boolean updateRole(String code, String description, int expectedVersion) {
+    public boolean updateRole(String code, String description, boolean base, int expectedVersion) {
         return jdbc.sql("""
-                        UPDATE app_role SET description = :description, version = version + 1
+                        UPDATE app_role SET description = :description, is_base = :base, version = version + 1
                          WHERE role_code = :code AND version = :version
                         """)
                 .param("code", code)
                 .param("description", description)
+                .param("base", base)
                 .param("version", expectedVersion)
                 .update() == 1;
     }
@@ -348,14 +350,16 @@ public class RbacAdminRepository {
     }
 
     private RoleRow roleRow(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
-        return new RoleRow(rs.getString(1), rs.getString(2), rs.getBoolean(3), rs.getInt(4), rs.getString(5));
+        return new RoleRow(rs.getString(1), rs.getString(2), rs.getBoolean(3), rs.getBoolean(4), rs.getInt(5),
+                rs.getString(6));
     }
 
     private static List<RoleView> toRoles(List<RoleRow> rows) {
         Map<String, RoleView> roles = new LinkedHashMap<>();
         for (RoleRow row : rows) {
             RoleView role = roles.computeIfAbsent(row.code(),
-                    c -> new RoleView(c, row.description(), row.system(), row.version(), new TreeSet<>()));
+                    c -> new RoleView(c, row.description(), row.system(), row.base(), row.version(),
+                            new TreeSet<>()));
             if (row.permission() != null) {
                 role.permissions().add(row.permission());
             }

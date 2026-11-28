@@ -4,6 +4,19 @@ Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioni [Sema
 
 ## [Non rilasciato]
 
+Completa i ruoli operativi della 2.7.0 (ADR-28 di Quadrava, `contracts/authz.yaml` 0.2.0). Nessuna migrazione.
+
+### Aggiunto
+
+- `GET /authz/roles?app=`: i ruoli dell'utente sul tenant della sessione, `[{id, label, base}]`, prima quelli di
+  base e poi quelli operativi; `404` senza ruoli operativi, `400` senza `app` (Problem).
+- `SessionContext.baseRoles`, `Resolved.baseRoles` e `AuthorizationContext.baseRoles`: i ruoli di base con
+  l'etichetta, riempiti dall'RBAC accanto a quelli operativi. I costruttori della 2.7.0 restano; le sessioni già
+  aperte si leggono senza, e `/authz/roles` usa allora i codici di `roles` come etichetta.
+- API di amministrazione RBAC: `base` in `RoleView`, `RoleCreateRequest` (assente: ruolo di base) e
+  `RoleUpdateRequest` (assente: invariato), scritto in `app_role.is_base` e nell'audit con il resto del ruolo.
+  `docs/authz-admin-openapi-spec.json` rigenerata. Prima si impostava solo con le migrazioni.
+
 ## [2.7.0] - 2026-11-25
 
 Richiesta di Quadrava CE: ruoli operativi, uno alla volta (ADR-28, `contracts/bff.yaml` 0.6.0). Migrazione `V5`.

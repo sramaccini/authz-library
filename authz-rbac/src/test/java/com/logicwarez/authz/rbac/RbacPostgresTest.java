@@ -8,6 +8,7 @@ import com.logicwarez.authz.rbac.admin.AdminApi.ForgetResult;
 import com.logicwarez.authz.rbac.admin.AdminApi.RoleAssignmentRequest;
 import com.logicwarez.authz.rbac.admin.AdminApi.RoleCreateRequest;
 import com.logicwarez.authz.rbac.admin.AdminApi.RoleUpdateRequest;
+import com.logicwarez.authz.rbac.admin.AdminApi.RoleView;
 import com.logicwarez.authz.rbac.admin.AdminProblem;
 import com.logicwarez.authz.rbac.admin.AdminScope;
 import com.logicwarez.authz.rbac.admin.RbacAdminService;
@@ -157,6 +158,7 @@ class RbacPostgresTest {
         assertThat(asClerk.currentRole()).isEqualTo(clerk);
         assertThat(asClerk.operationalRoles()).containsEntry(clerk, "Addetto").containsEntry(approver, approver)
                 .doesNotContainKey(base);
+        assertThat(asClerk.baseRoles()).containsOnlyKeys(base);
         assertThat(asClerk.permissions()).containsExactly("demo.order.create", "demo.profile.read");
 
         assertThat(authorization.resolve(user, null).currentRole()).as("ultimo ruolo usato").isEqualTo(clerk);
@@ -281,6 +283,25 @@ class RbacPostgresTest {
                 "version-mismatch");
         assertProblem(() -> admin.updateRole(global, code,
                 new RoleUpdateRequest("Prova 3", List.of("authz.rbac.manageglobal"), version + 1)), "global-permission");
+    }
+
+    @Test
+    void ruoloOperativoDallAmministrazione() {
+        AdminScope global = new AdminScope("globale-" + suffix(), "DEFAULT", Set.of(AdminScope.MANAGE_GLOBAL));
+        String code = "R_" + suffix().toUpperCase();
+        assertThat(admin.createRole(global, new RoleCreateRequest(code, "Prova", List.of())).base())
+                .as("di base se assente").isTrue();
+        String operational = "R_" + suffix().toUpperCase();
+        RoleView created = admin.createRole(global, new RoleCreateRequest(operational, "Addetto", List.of(), false));
+        assertThat(created.base()).isFalse();
+
+        RoleView renamed = admin.updateRole(global, operational,
+                new RoleUpdateRequest("Addetto 2", List.of(), created.version()));
+        assertThat(renamed.base()).as("assente: invariato").isFalse();
+        assertThat(admin.updateRole(global, operational,
+                new RoleUpdateRequest("Addetto 2", List.of(), renamed.version(), true)).base()).isTrue();
+        assertThat(jdbc.sql("SELECT is_base FROM app_role WHERE role_code = ?").param(operational)
+                .query(Boolean.class).single()).isTrue();
     }
 
     // --- Pseudonimizzazione ---

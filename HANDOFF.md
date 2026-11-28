@@ -43,7 +43,13 @@ issue sramaccini/open-devtrack#24). Aggiunti `RbacAdminService.forgetUser` (pseu
 elimina l'utente rimasto senza ruoli) e `findUser` (`Optional`, non lancia eccezioni). Da Quadrava (2.5.0 verificata
 dal vivo): email della sessione dal claim `email` dello IAM quando il resolver non la dà.
 
-Verifiche: 73 test con `mvn install`. `BffContractTest` e `BffBearerTest` provano il contratto via HTTP;
+Fatto il 2026-11-25 (2.7.0), richiesta di Quadrava CE (ADR-28, ruoli operativi): `app_role.is_base` e
+`app_user.last_role_code` (migrazione `V5`), `POST /bff/role`, `operationalRoles`/`currentRole` in `/bff/user`,
+`X-Active-Role` dal ruolo della sessione (`ActiveRoleFilter`), il ruolo nella versione dei permessi. Non ancora
+rilasciati (2.8.0): `GET /authz/roles` con i ruoli di base (`SessionContext.baseRoles`) e il flag `base` nell'API di
+amministrazione dei ruoli. Il BFF di riferimento di Quadrava (`reference/bff`) è sulla 2.7.0.
+
+Verifiche: 88 test con `mvn install`. `BffContractTest` e `BffBearerTest` provano il contratto via HTTP;
 `RbacPostgresTest`, `RbacSchemaTest`, `BffRedisTest` e `BffBearerRateLimitTest` usano PostgreSQL e Redis veri con Testcontainers (serve Docker, altrimenti sono saltati);
 `AdminOpenApiTest` rigenera la definizione OpenAPI e fallisce se `docs/authz-admin-openapi-spec.json` non è
 aggiornata. Il 2026-10-31, prova

@@ -43,20 +43,30 @@ public interface AuthorizationResolver {
      *                         offre allora il cambio di ruolo e i permessi sono quelli di tutti i ruoli)
      * @param currentRole      ruolo operativo attivo, tra {@code operationalRoles}: i permessi sono quelli dei ruoli
      *                         di base piu' questo. Null senza ruoli operativi
+     * @param baseRoles        ruoli di base dell'utente sul tenant, con l'etichetta, per {@code GET /authz/roles};
+     *                         vuoto se il resolver non li indica (l'elenco usa allora i codici di {@code roles})
      */
     record Resolved(String username, String email, String tenantId, List<SessionContext.Tenant> tenants,
                     List<String> roles, List<String> permissions, List<SessionContext.Role> operationalRoles,
-                    String currentRole) {
+                    String currentRole, List<SessionContext.Role> baseRoles) {
 
         public Resolved {
             tenants = tenants == null ? List.of() : List.copyOf(tenants);
             operationalRoles = operationalRoles == null ? List.of() : List.copyOf(operationalRoles);
+            baseRoles = baseRoles == null ? List.of() : List.copyOf(baseRoles);
+        }
+
+        /** Senza le etichette dei ruoli di base (2.7.0). */
+        public Resolved(String username, String email, String tenantId, List<SessionContext.Tenant> tenants,
+                        List<String> roles, List<String> permissions, List<SessionContext.Role> operationalRoles,
+                        String currentRole) {
+            this(username, email, tenantId, tenants, roles, permissions, operationalRoles, currentRole, List.of());
         }
 
         /** Senza ruoli operativi. */
         public Resolved(String username, String email, String tenantId, List<SessionContext.Tenant> tenants,
                         List<String> roles, List<String> permissions) {
-            this(username, email, tenantId, tenants, roles, permissions, List.of(), null);
+            this(username, email, tenantId, tenants, roles, permissions, List.of(), null, List.of());
         }
 
         /** Senza elenco dei tenant (cambio di tenant non offerto). */

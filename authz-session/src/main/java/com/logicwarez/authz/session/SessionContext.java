@@ -26,6 +26,8 @@ import jakarta.servlet.http.HttpSession;
  *                  se l'utente non ne ha: i permessi sono allora quelli di tutti i suoi ruoli
  * @param currentRole ruolo operativo attivo: i permessi sono quelli dei ruoli di base piu' questo; null senza ruoli
  *                  operativi
+ * @param baseRoles ruoli di base dell'utente sul tenant, con l'etichetta: valgono sempre, accanto al ruolo operativo
+ *                  attivo; per {@code GET /authz/roles}. Vuoto senza ruoli operativi o se il resolver non li indica
  */
 public record SessionContext(String username,
                              String name,
@@ -37,7 +39,8 @@ public record SessionContext(String username,
                              Instant createdAt,
                              Instant expiresAt,
                              List<Role> operationalRoles,
-                             String currentRole) implements Serializable {
+                             String currentRole,
+                             List<Role> baseRoles) implements Serializable {
 
     // Invariato con i ruoli operativi: un record si deserializza per nome dei campi, e quelli assenti in una sessione
     // scritta dalla versione precedente valgono null (nessun ruolo operativo).
@@ -59,6 +62,7 @@ public record SessionContext(String username,
         roles = roles == null ? List.of() : List.copyOf(roles);
         permissions = permissions == null ? List.of() : List.copyOf(permissions);
         operationalRoles = operationalRoles == null ? List.of() : List.copyOf(operationalRoles);
+        baseRoles = baseRoles == null ? List.of() : List.copyOf(baseRoles);
     }
 
     /** Senza ruoli operativi. */
@@ -67,7 +71,15 @@ public record SessionContext(String username,
         this(username, name, email, tenantId, tenants, roles, permissions, createdAt, expiresAt, List.of(), null);
     }
 
-    /** Ruolo operativo offerto all'utente: identificativo e nome da mostrare. */
+    /** Senza le etichette dei ruoli di base (2.7.0). */
+    public SessionContext(String username, String name, String email, String tenantId, List<Tenant> tenants,
+                          List<String> roles, List<String> permissions, Instant createdAt, Instant expiresAt,
+                          List<Role> operationalRoles, String currentRole) {
+        this(username, name, email, tenantId, tenants, roles, permissions, createdAt, expiresAt, operationalRoles,
+                currentRole, List.of());
+    }
+
+    /** Ruolo dell'utente (operativo o di base): identificativo e nome da mostrare. */
     public record Role(String id, String label) implements Serializable {
 
         @Serial

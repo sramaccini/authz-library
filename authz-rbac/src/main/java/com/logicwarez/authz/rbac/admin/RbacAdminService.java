@@ -80,7 +80,7 @@ public class RbacAdminService {
             throw AdminProblem.conflict("role-exists", "Role already exists");
         }
         Set<String> permissions = validatePermissions(request.permissions());
-        repository.insertRole(request.code(), request.description());
+        repository.insertRole(request.code(), request.description(), request.base() == null || request.base());
         repository.replaceRolePermissions(request.code(), permissions);
         RoleView created = repository.findRole(request.code()).orElseThrow();
         audit(actor, "ROLE_CREATED", "ROLE", request.code(), null, null, created);
@@ -92,7 +92,8 @@ public class RbacAdminService {
         actor.requireGlobal();
         RoleView before = existingCustomRole(code);
         Set<String> permissions = validatePermissions(request.permissions());
-        if (!repository.updateRole(code, request.description(), request.version())) {
+        boolean base = request.base() == null ? before.base() : request.base();
+        if (!repository.updateRole(code, request.description(), base, request.version())) {
             throw AdminProblem.conflict("version-mismatch",
                     "The role was changed by another administrator: reload and retry");
         }

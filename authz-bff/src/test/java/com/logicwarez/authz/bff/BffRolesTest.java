@@ -74,6 +74,31 @@ class BffRolesTest {
     }
 
     @Test
+    void elencoDeiRuoliConQuelliDiBase() throws Exception {
+        signIn("anna.bianchi");
+        assertThat(send("GET", "/authz/roles?app=demo", null).body()).isEqualTo("[{\"id\":\"USER\",\"label\":"
+                + "\"Utente\",\"base\":true},{\"id\":\"APPROVER\",\"label\":\"Approvatore\",\"base\":false},"
+                + "{\"id\":\"CLERK\",\"label\":\"Addetto\",\"base\":false}]");
+        HttpResponse<String> noApp = send("GET", "/authz/roles", null);
+        assertThat(noApp.statusCode()).isEqualTo(400);
+        assertThat(noApp.headers().firstValue("Content-Type")).hasValueSatisfying(
+                c -> assertThat(c).startsWith("application/problem+json"));
+
+        write("POST", "/bff/tenant", "{\"tenant\":\"TENANT_B\"}");
+        assertThat(send("GET", "/authz/roles?app=demo", null).body()).as("senza etichette valgono i codici")
+                .isEqualTo("[{\"id\":\"USER\",\"label\":\"USER\",\"base\":true},"
+                        + "{\"id\":\"CLERK\",\"label\":\"Addetto\",\"base\":false}]");
+    }
+
+    @Test
+    void elencoDeiRuoliSenzaRuoliOperativi() throws Exception {
+        signIn("carla.verdi");
+        HttpResponse<String> r = send("GET", "/authz/roles?app=demo", null);
+        assertThat(r.statusCode()).isEqualTo(404);
+        assertThat(json(r).get("status").asInt()).isEqualTo(404);
+    }
+
+    @Test
     void cambioDiRuolo() throws Exception {
         signIn("anna.bianchi");
         HttpResponse<String> before = send("GET", "/authz/capabilities?app=demo", null);
@@ -248,8 +273,12 @@ class BffRolesTest {
                     List<String> permissions = roles.stream()
                             .filter(r -> active == null || r.equals("USER") || r.equals(active))
                             .flatMap(r -> PERMISSIONS.get(r).stream()).sorted().toList();
+                    // Le etichette dei ruoli di base solo su TENANT_A: su TENANT_B valgono i codici
+                    List<SessionContext.Role> base = operational.isEmpty() || !t.equals("TENANT_A") ? List.of()
+                            : List.of(new SessionContext.Role("USER", "Utente"));
                     return new Resolved(username, username + "@example.org", t, tenants, roles, permissions,
-                            operational.stream().map(r -> new SessionContext.Role(r, LABELS.get(r))).toList(), active);
+                            operational.stream().map(r -> new SessionContext.Role(r, LABELS.get(r))).toList(), active,
+                            base);
                 }
             };
         }
@@ -280,7 +309,7 @@ class BffRolesTest {
                 Instant now = Instant.now();
                 request.getSession().setAttribute(SessionContext.ATTRIBUTE, new SessionContext(r.username(),
                         "Anna Bianchi", r.email(), r.tenantId(), r.tenants(), r.roles(), r.permissions(),
-                        now, now.plusSeconds(3600), r.operationalRoles(), r.currentRole()));
+                        now, now.plusSeconds(3600), r.operationalRoles(), r.currentRole(), r.baseRoles()));
                 return org.springframework.http.ResponseEntity.noContent().build();
             }
 

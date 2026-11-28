@@ -213,7 +213,8 @@ public final class BffControllers {
             return new SessionContext(resolved.username(), current.name(),
                     resolved.email() != null ? resolved.email() : current.email(), resolved.tenantId(),
                     resolved.tenants(), resolved.roles(), resolved.permissions(), current.createdAt(),
-                    current.expiresAt(), resolved.operationalRoles(), resolved.currentRole());
+                    current.expiresAt(), resolved.operationalRoles(), resolved.currentRole(),
+                    resolved.baseRoles());
         }
 
         @ExceptionHandler(HttpMessageNotReadableException.class)

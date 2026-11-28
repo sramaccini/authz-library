@@ -21,16 +21,25 @@ public record AuthorizationContext(
         SortedSet<String> permissions,
         SortedMap<String, String> availableTenants,
         SortedMap<String, String> operationalRoles,
-        String currentRole) {
+        String currentRole,
+        SortedMap<String, String> baseRoles) {
 
     public AuthorizationContext {
         operationalRoles = operationalRoles == null
                 ? Collections.unmodifiableSortedMap(new TreeMap<>()) : operationalRoles;
+        baseRoles = baseRoles == null ? Collections.unmodifiableSortedMap(new TreeMap<>()) : baseRoles;
+    }
+
+    /** Senza le etichette dei ruoli di base (2.7.0). */
+    public AuthorizationContext(String username, String email, String tenantId, SortedSet<String> roles,
+                                SortedSet<String> permissions, SortedMap<String, String> availableTenants,
+                                SortedMap<String, String> operationalRoles, String currentRole) {
+        this(username, email, tenantId, roles, permissions, availableTenants, operationalRoles, currentRole, null);
     }
 
     /** Senza ruoli operativi. */
     public AuthorizationContext(String username, String email, String tenantId, SortedSet<String> roles,
                                 SortedSet<String> permissions, SortedMap<String, String> availableTenants) {
-        this(username, email, tenantId, roles, permissions, availableTenants, null, null);
+        this(username, email, tenantId, roles, permissions, availableTenants, null, null, null);
     }
 }

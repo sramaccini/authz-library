@@ -27,21 +27,39 @@ public final class AdminApi {
     public record PermissionView(String code, String description) {
     }
 
-    public record RoleView(String code, String description, boolean system, int version,
+    /**
+     * @param base ruolo di base: vale sempre; false per un ruolo operativo, uno attivo alla volta (ruoli operativi di
+     *             Quadrava, ADR-28)
+     */
+    public record RoleView(String code, String description, boolean system, boolean base, int version,
                            SortedSet<String> permissions) {
     }
 
+    /** {@code base} assente: ruolo di base, come i ruoli creati prima dei ruoli operativi. */
     public record RoleCreateRequest(
             @NotNull @Pattern(regexp = ROLE_CODE) String code,
             @Size(max = 255) String description,
-            @NotNull @Size(max = 200) List<@Pattern(regexp = PERMISSION_CODE) String> permissions) {
+            @NotNull @Size(max = 200) List<@Pattern(regexp = PERMISSION_CODE) String> permissions,
+            Boolean base) {
+
+        public RoleCreateRequest(String code, String description, List<String> permissions) {
+            this(code, description, permissions, null);
+        }
     }
 
-    /** Sostituisce descrizione e permessi; version e' quella letta (blocco ottimistico). */
+    /**
+     * Sostituisce descrizione e permessi; version e' quella letta (blocco ottimistico). {@code base} assente lascia il
+     * ruolo di base o operativo com'e'.
+     */
     public record RoleUpdateRequest(
             @Size(max = 255) String description,
             @NotNull @Size(max = 200) List<@Pattern(regexp = PERMISSION_CODE) String> permissions,
-            @NotNull @PositiveOrZero Integer version) {
+            @NotNull @PositiveOrZero Integer version,
+            Boolean base) {
+
+        public RoleUpdateRequest(String description, List<String> permissions, Integer version) {
+            this(description, permissions, version, null);
+        }
     }
 
     public record TenantView(String code, String description) {

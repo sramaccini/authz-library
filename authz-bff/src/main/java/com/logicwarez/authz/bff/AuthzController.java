@@ -1,6 +1,10 @@
 package com.logicwarez.authz.bff;
 
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.SortedSet;
 import java.util.regex.Pattern;
 
@@ -79,6 +83,31 @@ public class AuthzController {
                 .body(new CheckResponse(results));
     }
 
+    /**
+     * Ruoli dell'utente sul tenant della sessione: quelli di base ({@code base: true}, valgono sempre) e quelli
+     * operativi, uno attivo alla volta. 404 senza ruoli operativi, come un servizio che non li conosce: il chiamante
+     * lavora allora con tutti i permessi.
+     */
+    @GetMapping("/authz/roles")
+    public ResponseEntity<?> roles(@RequestParam(required = false) String app,
+                                   @AuthenticationPrincipal SessionContext session) {
+        if (app == null || app.isBlank()) {
+            return BffControllers.problem(HttpStatus.BAD_REQUEST, "Missing app parameter");
+        }
+        if (session.operationalRoles().isEmpty()) {
+            return BffControllers.problem(HttpStatus.NOT_FOUND, "No operational roles for this user");
+        }
+        Set<String> operational = new HashSet<>();
+        session.operationalRoles().forEach(r -> operational.add(r.id()));
+        Map<String, RoleView> roles = new LinkedHashMap<>();
+        session.baseRoles().forEach(r -> roles.put(r.id(), new RoleView(r.id(), r.label(), true)));
+        // Un resolver che non indica le etichette dei ruoli di base: valgono i codici
+        session.roles().stream().filter(r -> !operational.contains(r))
+                .forEach(r -> roles.putIfAbsent(r, new RoleView(r, r, true)));
+        session.operationalRoles().forEach(r -> roles.put(r.id(), new RoleView(r.id(), r.label(), false)));
+        return ResponseEntity.ok(List.copyOf(roles.values()));
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ProblemDetail> unreadable() {
         return BffControllers.problem(HttpStatus.BAD_REQUEST, "Invalid request body");
@@ -101,5 +130,9 @@ public class AuthzController {
     }
 
     public record CheckResponse(List<CheckResult> results) {
+    }
+
+    /** Un ruolo di {@code GET /authz/roles}: {@code base} vale sempre, gli altri sono operativi. */
+    public record RoleView(String id, String label, boolean base) {
     }
 }

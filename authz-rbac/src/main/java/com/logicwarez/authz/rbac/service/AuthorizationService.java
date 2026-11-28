@@ -81,12 +81,14 @@ public class AuthorizationService {
 
         SortedSet<String> roles = new TreeSet<>();
         SortedMap<String, String> operational = new TreeMap<>();
+        SortedMap<String, String> base = new TreeMap<>();
         for (GrantRow grant : grants) {
             if (grant.tenantId().equals(tenant)) {
                 roles.add(grant.roleCode());
-                if (remember && !grant.baseRole()) {
-                    operational.putIfAbsent(grant.roleCode(), grant.roleLabel() == null || grant.roleLabel().isBlank()
-                            ? grant.roleCode() : grant.roleLabel());
+                if (remember) {
+                    String label = grant.roleLabel() == null || grant.roleLabel().isBlank()
+                            ? grant.roleCode() : grant.roleLabel();
+                    (grant.baseRole() ? base : operational).putIfAbsent(grant.roleCode(), label);
                 }
             }
         }
@@ -107,7 +109,8 @@ public class AuthorizationService {
                 Collections.unmodifiableSortedSet(roles),
                 Collections.unmodifiableSortedSet(permissions),
                 Collections.unmodifiableSortedMap(tenants),
-                Collections.unmodifiableSortedMap(operational), active);
+                Collections.unmodifiableSortedMap(operational), active,
+                Collections.unmodifiableSortedMap(operational.isEmpty() ? new TreeMap<>() : base));
     }
 
     /** Il ruolo preferito se l'utente lo ha, altrimenti l'ultimo usato, altrimenti il primo; null senza ruoli. */

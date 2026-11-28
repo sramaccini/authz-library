@@ -32,6 +32,14 @@
         </license>
     </licenses>
 
+    <developers>
+        <developer>
+            <id>sramaccini</id>
+            <name>Simone Ramaccini</name>
+            <url>https://github.com/sramaccini</url>
+        </developer>
+    </developers>
+
     <scm>
         <url>https://github.com/sramaccini/authz-library</url>
         <connection>scm:git:https://github.com/sramaccini/authz-library.git</connection>
@@ -107,4 +115,68 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!--
+            Pubblicazione su Maven Central (Central Portal), dal workflow di release dopo GitHub Packages:
+            mvn -Pcentral deploy. Aggiunge javadoc e firme GPG; l'esempio non si pubblica (excludeArtifacts).
+            Servono il namespace com.logicwarez verificato sul portale, il token del portale (server "central")
+            e la chiave GPG (MAVEN_GPG_KEY e MAVEN_GPG_PASSPHRASE nell'ambiente).
+        -->
+        <profile>
+            <id>central</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <configuration>
+                            <doclint>none</doclint>
+                            <quiet>true</quiet>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>attach-javadocs</id>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>3.2.7</version>
+                        <configuration>
+                            <!-- chiave e passphrase dall'ambiente (MAVEN_GPG_KEY, MAVEN_GPG_PASSPHRASE) -->
+                            <signer>bc</signer>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.8.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <autoPublish>true</autoPublish>
+                            <waitUntil>published</waitUntil>
+                            <excludeArtifacts>
+                                <excludeArtifact>authz-demo-app</excludeArtifact>
+                            </excludeArtifacts>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

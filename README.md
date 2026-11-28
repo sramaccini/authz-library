@@ -398,7 +398,20 @@ un percorso in formato corto 8.3 dove il JDK non riesce a creare il socket AF_UN
 2. `git tag vX.Y.Z && git push origin master vX.Y.Z`.
 3. Il workflow [release.yml](.github/workflows/release.yml) verifica che il tag corrisponda ai pom, esegue i test,
    pubblica le librerie su GitHub Packages e crea la GitHub Release con le note del CHANGELOG e i jar.
+   Se ci sono i segreti del Central Portal, le pubblica anche su Maven Central con le stesse coordinate
+   (profilo `central`: sorgenti, javadoc, firme GPG).
 4. Riportare `master` alla versione successiva `-SNAPSHOT`.
+
+Maven Central, una tantum:
+
+1. Creare un account su central.sonatype.com e verificare il namespace `com.logicwarez`, con un record DNS TXT su
+   `logicwarez.com`.
+2. Generare un token utente sul portale e una chiave GPG, e pubblicare la chiave pubblica su un keyserver
+   (`keyserver.ubuntu.com` o `keys.openpgp.org`).
+3. Nei segreti del repository: `CENTRAL_USERNAME` e `CENTRAL_PASSWORD` (il token del portale), `MAVEN_GPG_KEY` (la
+   chiave privata in formato armored) e `MAVEN_GPG_PASSPHRASE`.
+
+Senza i segreti, il workflow salta il passo di Maven Central.
 
 ## Scelte da validare prima della produzione
 

@@ -16,6 +16,10 @@ Completa i ruoli operativi della 2.7.0 (ADR-28 di Quadrava, `contracts/authz.yam
 - API di amministrazione RBAC: `base` in `RoleView`, `RoleCreateRequest` (assente: ruolo di base) e
   `RoleUpdateRequest` (assente: invariato), scritto in `app_role.is_base` e nell'audit con il resto del ruolo.
   `docs/authz-admin-openapi-spec.json` rigenerata. Prima si impostava solo con le migrazioni.
+- Pubblicazione su **Maven Central** (richiesta A11 di OpenDevTrack, issue #29), con le stesse coordinate e
+  GitHub Packages invariato: profilo `central` (javadoc, firme GPG, `central-publishing-maven-plugin`; l'esempio
+  non si pubblica) e un passo del workflow di release, attivo quando ci sono i segreti del Central Portal.
+  `<developers>` nel pom, come richiede Central.
 
 ## [2.7.0] - 2026-11-25
 

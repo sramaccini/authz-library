@@ -1,5 +1,6 @@
 # Release: al push di un tag vX.Y.Z uguale alla versione dei pom, build e test, pubblicazione delle librerie
-# (authz-session, authz-rbac, authz-bff e il parent) su GitHub Packages e GitHub Release con le note del CHANGELOG.
+# (authz-session, authz-rbac, authz-bff e il parent) su GitHub Packages, su Maven Central se i segreti del Central
+# Portal sono configurati, e GitHub Release con le note del CHANGELOG.
 name: Release
 
 on:
@@ -13,6 +14,8 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -38,6 +41,26 @@ jobs:
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Maven Central (stesse coordinate, lettura senza token): solo se i segreti del Central Portal ci sono.
+      # Il namespace com.logicwarez va verificato sul portale; la chiave GPG pubblica sta su un keyserver.
+      - uses: actions/setup-java@v4
+        if: env.CENTRAL_USERNAME != ''
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_PASSWORD
+
+      - name: Pubblicazione su Maven Central
+        if: env.CENTRAL_USERNAME != ''
+        run: mvn -B -Pcentral -DskipTests deploy
+        env:
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
 
       - name: GitHub Release
         run: |

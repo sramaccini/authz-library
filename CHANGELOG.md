@@ -2,7 +2,7 @@
 
 Formato [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versioni [Semantic Versioning](https://semver.org/lang/it/).
 
-## [Non rilasciato]
+## [2.8.0] - 2026-11-29
 
 Completa i ruoli operativi della 2.7.0 (ADR-28 di Quadrava, `contracts/authz.yaml` 0.2.0). Nessuna migrazione.
 

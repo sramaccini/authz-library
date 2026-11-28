@@ -6,7 +6,7 @@ L'utente è Simone. Lavora in italiano, tono tecnico.
 
 ## Stato
 
-**2026-11-25 — 2.7.0** (ruoli operativi, uno alla volta, per l'ADR-28 di Quadrava; 2.6.0 il 2026-11-19: pseudonimizzazione degli utenti, email dal claim IAM; 2.5.0 il 2026-11-18: token relay, licenza MPL-2.0; 2.4.0 il 2026-11-18: login recente, limite delle sessioni; 2.3.0 il 2026-11-18: sessioni dell'utente, back-channel logout OIDC; 2.2.0 il 2026-11-12: permessi dell'applicazione, schema dedicato, accesso con token, directory del tenant, token personali; 2.1.0 il 2026-11-01, 2.0.0 e 2.0.1 il 2026-10-31), groupId e package `com.logicwarez.authz` (le pubblicazioni dello stesso giorno con `com.enterprise.authz` 2.0.0 e `it.logicware.authz` 3.0.0 sono ritirate). Repository github.com/sramaccini/authz-library, branch `master`. Le librerie
+**2026-11-29 — 2.8.0** (elenco dei ruoli con quelli di base, flag base nell'amministrazione; 2.7.0 il 2026-11-25: ruoli operativi, uno alla volta, per l'ADR-28 di Quadrava; 2.6.0 il 2026-11-19: pseudonimizzazione degli utenti, email dal claim IAM; 2.5.0 il 2026-11-18: token relay, licenza MPL-2.0; 2.4.0 il 2026-11-18: login recente, limite delle sessioni; 2.3.0 il 2026-11-18: sessioni dell'utente, back-channel logout OIDC; 2.2.0 il 2026-11-12: permessi dell'applicazione, schema dedicato, accesso con token, directory del tenant, token personali; 2.1.0 il 2026-11-01, 2.0.0 e 2.0.1 il 2026-10-31), groupId e package `com.logicwarez.authz` (le pubblicazioni dello stesso giorno con `com.enterprise.authz` 2.0.0 e `it.logicware.authz` 3.0.0 sono ritirate). Repository github.com/sramaccini/authz-library, branch `master`. Le librerie
 (`authz-session`, `authz-rbac`, `authz-bff`, esempio `examples/authz-demo-app`) hanno sostituito i servizi della 1.x,
 eliminati su indicazione dell'utente (erano in `legacy/`; restano nella storia git fino al commit `0074f15`).
 
@@ -45,9 +45,13 @@ dal vivo): email della sessione dal claim `email` dello IAM quando il resolver n
 
 Fatto il 2026-11-25 (2.7.0), richiesta di Quadrava CE (ADR-28, ruoli operativi): `app_role.is_base` e
 `app_user.last_role_code` (migrazione `V5`), `POST /bff/role`, `operationalRoles`/`currentRole` in `/bff/user`,
-`X-Active-Role` dal ruolo della sessione (`ActiveRoleFilter`), il ruolo nella versione dei permessi. Non ancora
-rilasciati (2.8.0): `GET /authz/roles` con i ruoli di base (`SessionContext.baseRoles`) e il flag `base` nell'API di
-amministrazione dei ruoli. Il BFF di riferimento di Quadrava (`reference/bff`) è sulla 2.7.0.
+`X-Active-Role` dal ruolo della sessione (`ActiveRoleFilter`), il ruolo nella versione dei permessi. Il BFF di riferimento di Quadrava (`reference/bff`) è sulla 2.7.0.
+
+Fatto il 2026-11-29 (2.8.0): `GET /authz/roles` con i ruoli di base (`SessionContext.baseRoles`, `authz.yaml` 0.2.0
+di Quadrava) e il flag `base` nell'API di amministrazione dei ruoli. Pubblicazione su Maven Central pronta (profilo
+`central`, richiesta A11 di OpenDevTrack, issue #29) ma spenta: aspetta l'account sul Central Portal, il namespace
+`com.logicwarez` verificato via DNS e i segreti del repository (README, sezione "Release"). Fino ad allora, solo
+GitHub Packages.
 
 Verifiche: 88 test con `mvn install`. `BffContractTest` e `BffBearerTest` provano il contratto via HTTP;
 `RbacPostgresTest`, `RbacSchemaTest`, `BffRedisTest` e `BffBearerRateLimitTest` usano PostgreSQL e Redis veri con Testcontainers (serve Docker, altrimenti sono saltati);

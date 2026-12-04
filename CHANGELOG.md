@@ -8,6 +8,12 @@ Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [Seman
 
 - Documentation translated into English (README, CHANGELOG, HANDOFF, `docs/`, pom descriptions, admin API summaries
   in the OpenAPI definition).
+- Code translated into English: comments and javadoc, test names and assertion messages, configuration and workflow
+  comments. Log messages and the messages of `UserNotAuthorizedException`, `TenantSelectionRequiredException` and
+  the startup `IllegalStateException`/`IllegalArgumentException` are now in English too: update any log filter or
+  alert that matched the old Italian text. HTTP responses (status, Problem `type`, `title`) are unchanged.
+- Released Flyway migrations (`V1`–`V5`) and the demo seeds keep their Italian comments: changing them would change
+  their checksums and break validation on existing databases.
 - `.gitignore` excludes local AI assistant files.
 
 ## [2.8.0] - 2026-11-29

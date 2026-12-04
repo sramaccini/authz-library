@@ -34,9 +34,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * authz-rbac su un PostgreSQL vero: migrazioni con la history propria, risoluzione dei permessi al login, regole
- * dell'amministrazione e audit. Ogni test crea i propri tenant e utenti con un suffisso casuale (database condiviso).
- * Senza Docker il test viene saltato.
+ * authz-rbac on a real PostgreSQL: migrations with their own history, permission resolution at login, administration
+ * rules and audit. Each test creates its own tenants and users with a random suffix (shared database).
+ * Without Docker the test is skipped.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(classes = RbacPostgresTest.TestApp.class, webEnvironment = SpringBootTest.WebEnvironment.NONE,
@@ -62,31 +62,31 @@ class RbacPostgresTest {
     @Autowired
     PersonalAccessTokens tokens;
 
-    // --- Migrazioni ---
+    // --- Migrations ---
 
     @Test
-    void migrazioniNellaHistoryPropria() {
+    void migrationsInTheirOwnHistory() {
         List<String> versions = jdbc.sql("SELECT version FROM authz_schema_history WHERE success ORDER BY installed_rank")
                 .query(String.class).list();
         assertThat(versions).containsExactly("1", "2", "3", "4", "5");
         assertThat(jdbc.sql("SELECT count(*) FROM app_role WHERE is_system AND NOT is_base").query(Integer.class)
-                .single()).as("i ruoli esistenti restano di base").isZero();
+                .single()).as("existing roles stay base roles").isZero();
         assertThat(jdbc.sql("SELECT permission_code FROM app_permission WHERE permission_code LIKE 'authz.%' ORDER BY 1").query(String.class).list())
                 .containsExactly("authz.rbac.manage", "authz.rbac.manageglobal",
                         "authz.session.revoke", "authz.session.revokeglobal");
     }
 
     @Test
-    void formatoDeiPermessiImpostoDalDatabase() {
+    void permissionFormatEnforcedByTheDatabase() {
         assertThatThrownBy(() -> jdbc.sql("INSERT INTO app_permission (permission_code) VALUES ('patient:read')").update())
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("ck_permission_code_format");
     }
 
-    // --- Risoluzione al login ---
+    // --- Resolution at login ---
 
     @Test
-    void tenantDelLoginPrimoPoiUltimoUsato() {
+    void loginTenantFirstThenLastUsed() {
         String a = tenant("A"), b = tenant("B");
         String user = user();
         String role = role("demo.item.read");
@@ -99,11 +99,11 @@ class RbacPostgresTest {
         assertThat(first.permissions()).containsExactly("demo.item.read");
 
         assertThat(authorization.resolve(user, b).tenantId()).isEqualTo(b);
-        assertThat(authorization.resolve(user, null).tenantId()).as("ultimo tenant usato").isEqualTo(b);
+        assertThat(authorization.resolve(user, null).tenantId()).as("last used tenant").isEqualTo(b);
     }
 
     @Test
-    void permessiSoloDelTenantScelto() {
+    void permissionsOnlyOfTheChosenTenant() {
         String a = tenant("A"), b = tenant("B");
         String user = user();
         assign(user, role("demo.item.read"), a);
@@ -114,7 +114,7 @@ class RbacPostgresTest {
     }
 
     @Test
-    void tenantSenzaRuoliUtenteSenzaRuoliOInattivo() {
+    void tenantWithoutRolesUserWithoutRolesOrInactive() {
         String a = tenant("A");
         String user = user();
         assertThatThrownBy(() -> authorization.resolve(user, null)).isInstanceOf(UserNotAuthorizedException.class);
@@ -128,7 +128,7 @@ class RbacPostgresTest {
     }
 
     @Test
-    void risoluzionePerUnTokenNonCambiaLUltimoTenant() {
+    void resolvingForATokenDoesNotChangeTheLastTenant() {
         String a = tenant("A"), b = tenant("B");
         String user = user();
         String role = role("demo.item.read");
@@ -137,17 +137,17 @@ class RbacPostgresTest {
         authorization.resolve(user, a);
 
         assertThat(authorization.resolve(user, b, false).tenantId()).isEqualTo(b);
-        assertThat(authorization.resolve(user, null).tenantId()).as("ultimo tenant invariato").isEqualTo(a);
+        assertThat(authorization.resolve(user, null).tenantId()).as("last tenant unchanged").isEqualTo(a);
     }
 
     @Test
-    void ruoliOperativiUnoAllaVoltaEUltimoUsato() {
+    void operationalRolesOneAtATimeAndLastUsed() {
         String a = tenant("A");
         String user = user();
         String base = role("demo.profile.read");
         String clerk = role("demo.order.create");
         String approver = role("demo.order.approve");
-        jdbc.sql("UPDATE app_role SET is_base = FALSE, description = ? WHERE role_code = ?").param("Addetto")
+        jdbc.sql("UPDATE app_role SET is_base = FALSE, description = ? WHERE role_code = ?").param("Clerk")
                 .param(clerk).update();
         jdbc.sql("UPDATE app_role SET is_base = FALSE WHERE role_code = ?").param(approver).update();
         assign(user, base, a);
@@ -156,27 +156,27 @@ class RbacPostgresTest {
 
         AuthorizationContext asClerk = authorization.resolve(user, null, clerk);
         assertThat(asClerk.currentRole()).isEqualTo(clerk);
-        assertThat(asClerk.operationalRoles()).containsEntry(clerk, "Addetto").containsEntry(approver, approver)
+        assertThat(asClerk.operationalRoles()).containsEntry(clerk, "Clerk").containsEntry(approver, approver)
                 .doesNotContainKey(base);
         assertThat(asClerk.baseRoles()).containsOnlyKeys(base);
         assertThat(asClerk.permissions()).containsExactly("demo.order.create", "demo.profile.read");
 
-        assertThat(authorization.resolve(user, null).currentRole()).as("ultimo ruolo usato").isEqualTo(clerk);
-        assertThat(authorization.resolve(user, a, false).permissions()).as("token: tutti i ruoli")
+        assertThat(authorization.resolve(user, null).currentRole()).as("last used role").isEqualTo(clerk);
+        assertThat(authorization.resolve(user, a, false).permissions()).as("token: all roles")
                 .containsExactly("demo.order.approve", "demo.order.create", "demo.profile.read");
-        assertThat(authorization.resolve(user, null).currentRole()).as("il token non cambia l'ultimo ruolo")
+        assertThat(authorization.resolve(user, null).currentRole()).as("the token does not change the last role")
                 .isEqualTo(clerk);
 
-        // un ruolo eliminato non resta come ultimo usato
+        // a deleted role does not stay as the last used one
         jdbc.sql("DELETE FROM app_role WHERE role_code = ?").param(clerk).update();
         assertThat(jdbc.sql("SELECT last_role_code IS NULL FROM app_user WHERE username = ?").param(user)
                 .query(Boolean.class).single()).isTrue();
     }
 
-    // --- Directory del tenant ---
+    // --- Tenant directory ---
 
     @Test
-    void directorySoloUtentiAttiviConUnRuoloSulTenant() {
+    void directoryOnlyActiveUsersWithARoleOnTheTenant() {
         String a = tenant("A"), b = tenant("B");
         String role = role("demo.item.read");
         String marker = suffix();
@@ -191,21 +191,21 @@ class RbacPostgresTest {
         assertThat(directory.search(a, "MAR", 50)).extracting(TenantDirectory.DirectoryUser::username)
                 .containsExactly(maria, mario);
         assertThat(directory.search(a, marker, 1)).hasSize(1);
-        assertThat(directory.search(a, "%", 50)).as("caratteri jolly letterali").isEmpty();
+        assertThat(directory.search(a, "%", 50)).as("literal wildcard characters").isEmpty();
         assertThat(directory.find(a, mario)).hasValueSatisfying(u -> assertThat(u.email()).isEqualTo(mario + "@example.org"));
         assertThat(directory.find(a, altro)).isEmpty();
         assertThat(directory.find(a, inattivo)).isEmpty();
     }
 
-    // --- Token personali ---
+    // --- Personal tokens ---
 
     @Test
-    void tokenPersonaliCreatiVerificatiERevocati() {
+    void personalTokensCreatedVerifiedAndRevoked() {
         String user = user();
         PersonalAccessTokens.CreatedToken created = tokens.create(user, "CI", 30);
         assertThat(created.token()).startsWith(PersonalAccessTokenVerifier.PREFIX);
         assertThat(jdbc.sql("SELECT count(*) FROM personal_access_token WHERE token_hash = ?").param(created.token())
-                .query(Long.class).single()).as("solo l'hash nel database").isZero();
+                .query(Long.class).single()).as("only the hash in the database").isZero();
 
         assertThat(tokens.verify(created.token())).hasValueSatisfying(o -> assertThat(o.username()).isEqualTo(user));
         assertThat(tokens.verify(created.token() + "x")).isEmpty();
@@ -225,24 +225,24 @@ class RbacPostgresTest {
     }
 
     @Test
-    void tokenPersonaliLimitiEUtentiInattivi() {
+    void personalTokensLimitsAndInactiveUsers() {
         String user = user();
         assertTokenProblem(() -> tokens.create(user, "lungo", 400), 400);
-        String first = tokens.create(user, "uno", 10).token();
+        String first = tokens.create(user, "one", 10).token();
         tokens.create(user, "due", 10);
         assertTokenProblem(() -> tokens.create(user, "tre", 10), 409);
         assertThatThrownBy(() -> tokens.revoke(user(), tokens.list(user).getFirst().id()))
-                .as("token di un altro utente").isInstanceOf(PersonalAccessTokens.TokenException.class);
+                .as("token of another user").isInstanceOf(PersonalAccessTokens.TokenException.class);
 
         jdbc.sql("UPDATE app_user SET is_active = FALSE WHERE username = ?").param(user).update();
         assertThat(tokens.verify(first)).isEmpty();
         assertTokenProblem(() -> tokens.create(user, "quattro", 10), 403);
     }
 
-    // --- Amministrazione ---
+    // --- Administration ---
 
     @Test
-    void delegatoAssegnaRuoliSulProprioTenantConAudit() {
+    void delegateAssignsRolesOnTheirOwnTenantWithAudit() {
         String a = tenant("A");
         String user = user();
         String role = role("demo.item.read");
@@ -255,7 +255,7 @@ class RbacPostgresTest {
     }
 
     @Test
-    void delegatoNonPromuoveAdAmministratoreGlobale() {
+    void delegateDoesNotPromoteToGlobalAdministrator() {
         String a = tenant("A");
         String user = user();
         AdminScope delegate = new AdminScope("delegato-" + suffix(), a, Set.of(AdminScope.MANAGE));
@@ -267,47 +267,47 @@ class RbacPostgresTest {
         assertProblem(() -> admin.replaceUserRoles(delegate, a, delegate.username(), new RoleAssignmentRequest(List.of())),
                 "self-modification");
         assertThat(jdbc.sql("SELECT count(*) FROM user_role ur JOIN app_user u ON u.id = ur.user_id WHERE u.username = ?")
-                .param(user).query(Long.class).single()).as("nessuna assegnazione scritta").isZero();
+                .param(user).query(Long.class).single()).as("no assignment written").isZero();
     }
 
     @Test
-    void ruoloConBloccoOttimistico() {
+    void roleWithOptimisticLocking() {
         AdminScope global = new AdminScope("globale-" + suffix(), "DEFAULT", Set.of(AdminScope.MANAGE_GLOBAL));
         String code = "R_" + suffix().toUpperCase();
-        int version = admin.createRole(global, new RoleCreateRequest(code, "Prova", List.of("authz.session.revoke")))
+        int version = admin.createRole(global, new RoleCreateRequest(code, "Test", List.of("authz.session.revoke")))
                 .version();
 
-        assertThat(admin.updateRole(global, code, new RoleUpdateRequest("Prova 2", List.of(), version)).version())
+        assertThat(admin.updateRole(global, code, new RoleUpdateRequest("Test 2", List.of(), version)).version())
                 .isEqualTo(version + 1);
-        assertProblem(() -> admin.updateRole(global, code, new RoleUpdateRequest("Prova 3", List.of(), version)),
+        assertProblem(() -> admin.updateRole(global, code, new RoleUpdateRequest("Test 3", List.of(), version)),
                 "version-mismatch");
         assertProblem(() -> admin.updateRole(global, code,
-                new RoleUpdateRequest("Prova 3", List.of("authz.rbac.manageglobal"), version + 1)), "global-permission");
+                new RoleUpdateRequest("Test 3", List.of("authz.rbac.manageglobal"), version + 1)), "global-permission");
     }
 
     @Test
-    void ruoloOperativoDallAmministrazione() {
+    void operationalRoleFromTheAdministration() {
         AdminScope global = new AdminScope("globale-" + suffix(), "DEFAULT", Set.of(AdminScope.MANAGE_GLOBAL));
         String code = "R_" + suffix().toUpperCase();
-        assertThat(admin.createRole(global, new RoleCreateRequest(code, "Prova", List.of())).base())
-                .as("di base se assente").isTrue();
+        assertThat(admin.createRole(global, new RoleCreateRequest(code, "Test", List.of())).base())
+                .as("base if missing").isTrue();
         String operational = "R_" + suffix().toUpperCase();
-        RoleView created = admin.createRole(global, new RoleCreateRequest(operational, "Addetto", List.of(), false));
+        RoleView created = admin.createRole(global, new RoleCreateRequest(operational, "Clerk", List.of(), false));
         assertThat(created.base()).isFalse();
 
         RoleView renamed = admin.updateRole(global, operational,
                 new RoleUpdateRequest("Addetto 2", List.of(), created.version()));
-        assertThat(renamed.base()).as("assente: invariato").isFalse();
+        assertThat(renamed.base()).as("missing: unchanged").isFalse();
         assertThat(admin.updateRole(global, operational,
                 new RoleUpdateRequest("Addetto 2", List.of(), renamed.version(), true)).base()).isTrue();
         assertThat(jdbc.sql("SELECT is_base FROM app_role WHERE role_code = ?").param(operational)
                 .query(Boolean.class).single()).isTrue();
     }
 
-    // --- Pseudonimizzazione ---
+    // --- Pseudonymization ---
 
     @Test
-    void forgetUserPseudonimizzaLAuditDelTenantEdEliminaLUtente() {
+    void forgetUserPseudonymizesTheTenantAuditAndDeletesTheUser() {
         String a = tenant("A"), b = tenant("B");
         String user = user();
         String similar = user(user + "z");
@@ -327,27 +327,27 @@ class RbacPostgresTest {
         assertThat(result).isEqualTo(new ForgetResult(pseudonym, a, 4, true));
         assertThat(admin.findUser(delegate, user)).isEmpty();
         assertThat(jdbc.sql("SELECT count(*) FROM personal_access_token WHERE id = ?").param(token).query(Long.class).single())
-                .as("token eliminati con l'utente").isZero();
+                .as("tokens deleted with the user").isZero();
         assertThat(jdbc.sql("""
                         SELECT count(*) FROM rbac_audit WHERE (tenant_id = ? OR tenant_id IS NULL)
                            AND (actor = ? OR target = ? OR before_state::text LIKE ? OR after_state::text LIKE ?)""")
                 .param(a).param(user).param(user).param("%\"" + user + "\"%").param("%\"" + user + "\"%")
-                .query(Long.class).single()).as("nome sparito dal tenant e dalle voci senza tenant").isZero();
+                .query(Long.class).single()).as("name gone from the tenant and from tenantless entries").isZero();
         assertThat(jdbc.sql("SELECT after_state::text FROM rbac_audit WHERE tenant_id = ? AND action = 'ITEM_CHANGED'")
                 .param(a).query(String.class).single())
                 .contains("\"owner\": \"" + pseudonym + "\"", "\"by\": \"" + pseudonym + "\"", "\"" + similar + "\"");
         assertThat(jdbc.sql("SELECT count(*) FROM rbac_audit WHERE tenant_id = ? AND target = ? AND after_state::text LIKE ?")
                 .param(b).param(user).param("%" + user + "%").query(Long.class).single())
-                .as("altro tenant invariato").isEqualTo(1);
+                .as("other tenant unchanged").isEqualTo(1);
         assertThat(jdbc.sql("SELECT after_state::text FROM rbac_audit WHERE action = 'USER_FORGOTTEN' AND target = ?")
                 .param(pseudonym).query(String.class).single()).doesNotContain(user);
 
-        assertThat(admin.forgetUser(delegate, a, user, pseudonym + "x")).as("si puo' ripetere")
+        assertThat(admin.forgetUser(delegate, a, user, pseudonym + "x")).as("can be repeated")
                 .isEqualTo(new ForgetResult(pseudonym + "x", a, 0, false));
     }
 
     @Test
-    void forgetUserRegoleDiReplaceUserRoles() {
+    void forgetUserRulesOfReplaceUserRoles() {
         String a = tenant("A"), b = tenant("B");
         String user = user();
         String role = role("demo.item.read");
@@ -358,24 +358,24 @@ class RbacPostgresTest {
         assertProblem(() -> admin.forgetUser(delegate, a, delegate.username(), "anonimo-" + suffix()),
                 "self-modification");
         assertProblem(() -> admin.forgetUser(delegate, a, user, user), "invalid-pseudonym");
-        assertProblem(() -> admin.forgetUser(delegate, a, user, "non valido"), "invalid-pseudonym");
+        assertProblem(() -> admin.forgetUser(delegate, a, user, "not valid"), "invalid-pseudonym");
         assertProblem(() -> admin.forgetUser(delegate, a, user, user()), "pseudonym-exists");
         AdminScope global = new AdminScope("globale-" + suffix(), "DEFAULT", Set.of(AdminScope.MANAGE_GLOBAL));
         assertProblem(() -> admin.forgetUser(global, "NESSUNO_" + suffix(), user, "anonimo-" + suffix()), "not-found");
 
         assertThat(admin.forgetUser(delegate, a, user, "anonimo-" + suffix()).userDeleted())
-                .as("ha ancora ruoli su un altro tenant").isFalse();
+                .as("still has roles on another tenant").isFalse();
         assertThat(admin.findUser(delegate, user)).hasValueSatisfying(u -> assertThat(u.username()).isEqualTo(user));
 
         String inactive = user();
         jdbc.sql("UPDATE app_user SET is_active = FALSE WHERE username = ?").param(inactive).update();
         assertThat(admin.forgetUser(delegate, a, inactive, "anonimo-" + suffix()).userDeleted())
-                .as("il delegato non elimina un utente disattivato").isFalse();
+                .as("the delegate does not delete a deactivated user").isFalse();
         assertThat(admin.forgetUser(global, a, inactive, "anonimo-" + suffix()).userDeleted()).isTrue();
         assertThat(admin.findUser(global, "sconosciuto-" + suffix())).isEmpty();
     }
 
-    // --- Dati di prova ---
+    // --- Test data ---
 
     private void audit(String actor, String tenant, String action, String targetType, String target, String after) {
         jdbc.sql("""
@@ -391,7 +391,7 @@ class RbacPostgresTest {
     }
 
     private String user() {
-        return user("utente-" + suffix());
+        return user("user-" + suffix());
     }
 
     private String user(String username) {

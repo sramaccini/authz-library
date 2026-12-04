@@ -18,14 +18,15 @@ import org.springframework.security.oauth2.client.web.HttpSessionOAuth2Authorize
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 
 /**
- * Token relay ({@code authz.bff.token-relay.enabled}): l'access token dello IAM dell'utente della sessione, per
- * inoltrare una richiesta a un servizio separato che verifica il token ({@code Authorization: Bearer ...}).
+ * Token relay ({@code authz.bff.token-relay.enabled}): the IAM access token of the session's user, to
+ * forward a request to a separate service that verifies the token ({@code Authorization: Bearer ...}).
  * <p>
- * Con il relay attivo il login lascia nella sessione (Spring Session, quindi Redis) il client autorizzato della
- * registrazione OIDC, con access e refresh token; finisce con la sessione (logout, revoca, back-channel logout).
- * Un access token scaduto (o che scade entro {@code clock-skew}) viene rinnovato con il refresh token e salvato di
- * nuovo nella sessione. Se il rinnovo fallisce il risultato e' vuoto e l'applicazione risponde {@code 401}: con il
- * refresh token scaduto o revocato il client viene tolto (serve un nuovo login), con lo IAM non raggiungibile resta.
+ * With the relay on, the login leaves in the session (Spring Session, hence Redis) the authorized client of the
+ * OIDC registration, with access and refresh tokens; it ends with the session (logout, revocation, back-channel
+ * logout).
+ * An expired access token (or one expiring within {@code clock-skew}) is renewed with the refresh token and saved
+ * again in the session. If the renewal fails the result is empty and the application answers {@code 401}: with the
+ * refresh token expired or revoked the client is removed (a new login is needed), with the IAM unreachable it stays.
  * <pre>
  * tokens.forRequest(request, response).ifPresentOrElse(
  *         token -> forward.header("Authorization", "Bearer " + token),
@@ -45,20 +46,20 @@ public class SessionAccessTokens {
         this.repository = new HttpSessionOAuth2AuthorizedClientRepository();
         this.manager = new DefaultOAuth2AuthorizedClientManager(registrations, repository);
         Duration skew = properties.tokenRelay().clockSkew();
-        // solo rinnovo: senza un client nella sessione non si avvia un nuovo login da qui
+        // renewal only: without a client in the session no new login is started from here
         this.manager.setAuthorizedClientProvider(OAuth2AuthorizedClientProviderBuilder.builder()
                 .refreshToken(refresh -> refresh.clockSkew(skew).clock(clock))
                 .build());
     }
 
-    /** Dove il login salva il client autorizzato: la sessione HTTP. */
+    /** Where the login saves the authorized client: the HTTP session. */
     OAuth2AuthorizedClientRepository repository() {
         return repository;
     }
 
     /**
-     * Access token valido dell'utente della sessione, rinnovato se scaduto. Vuoto senza una sessione del browser,
-     * senza token (sessione aperta prima del relay) o se il rinnovo fallisce.
+     * Valid access token of the session's user, renewed if expired. Empty without a browser session,
+     * without tokens (session opened before the relay) or if the renewal fails.
      */
     public Optional<String> forRequest(HttpServletRequest request, HttpServletResponse response) {
         Optional<SessionContext> session = SessionContext.from(request);
@@ -74,9 +75,9 @@ public class SessionAccessTokens {
                     .build());
             return client == null ? Optional.empty() : Optional.of(client.getAccessToken().getTokenValue());
         } catch (RuntimeException e) {
-            // invalid_grant (refresh token scaduto o revocato): il manager ha gia' tolto il client dalla sessione.
-            // Altri errori (IAM non raggiungibile): il client resta, un tentativo successivo puo' riuscire.
-            log.info("Access token non rinnovato per {}: {}", session.get().username(), e.getMessage());
+            // invalid_grant (refresh token expired or revoked): the manager already removed the session's client.
+            // Other errors (IAM unreachable): the client stays, a later attempt may succeed.
+            log.info("Access token not renewed for {}: {}", session.get().username(), e.getMessage());
             return Optional.empty();
         }
     }

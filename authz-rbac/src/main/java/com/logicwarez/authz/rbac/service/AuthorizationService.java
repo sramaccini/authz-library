@@ -24,9 +24,9 @@ public class AuthorizationService {
     }
 
     /**
-     * Risolve ruoli e permessi dell'utente e ricorda il tenant scelto per il login successivo.
-     * Regola di scelta del tenant: tenant richiesto (se l'utente vi ha ruoli), altrimenti l'ultimo usato,
-     * altrimenti il primo in ordine di codice. Il login non chiede mai il tenant: si cambia dopo (POST /bff/tenant).
+     * Resolves the user's roles and permissions and remembers the chosen tenant for the next login.
+     * Tenant choice: the requested tenant (if the user has roles on it), otherwise the last used,
+     * otherwise the first by code. Login never asks for the tenant: it is switched later (POST /bff/tenant).
      */
     @Transactional
     public AuthorizationContext resolve(String username, String requestedTenant) {
@@ -34,13 +34,13 @@ public class AuthorizationService {
     }
 
     /**
-     * Come {@link #resolve(String, String)}, con un ruolo operativo preferito (ADR-28 di Quadrava). Se l'utente ha
-     * ruoli operativi sul tenant, ne e' attivo uno: quello preferito se l'utente lo ha, altrimenti l'ultimo usato,
-     * altrimenti il primo in ordine di codice; i permessi sono quelli dei ruoli di base piu' quello attivo, che viene
-     * ricordato per il login successivo. Senza ruoli operativi, i permessi di tutti i ruoli, come prima.
+     * Like {@link #resolve(String, String)}, with a preferred operational role (Quadrava's ADR-28). If the user has
+     * operational roles on the tenant, one of them is active: the preferred one if the user has it, otherwise the last
+     * used, otherwise the first by code; the permissions are those of the base roles plus the active one, which is
+     * remembered for the next login. Without operational roles, the permissions of all roles, as before.
      *
-     * @param preferredRole ruolo scelto dall'utente (POST /bff/role, o quello della sessione a un cambio di tenant),
-     *                      null se non indicato
+     * @param preferredRole role chosen by the user (POST /bff/role, or the session's one on a tenant switch),
+     *                      null if not given
      */
     @Transactional
     public AuthorizationContext resolve(String username, String requestedTenant, String preferredRole) {
@@ -48,9 +48,9 @@ public class AuthorizationService {
     }
 
     /**
-     * @param remember ricordare tenant e ruolo operativo per il login successivo; false per le richieste con un
-     *                 token, che si risolvono a ogni chiamata e non cambiano il tenant con cui l'utente entra dal
-     *                 browser. Una richiesta con un token non ha un ruolo attivo: ha i permessi di tutti i ruoli
+     * @param remember remember tenant and operational role for the next login; false for requests with a
+     *                 token, which are resolved on every call and do not change the tenant the user enters with from
+     *                 the browser. A request with a token has no active role: it has the permissions of all roles
      */
     @Transactional
     public AuthorizationContext resolve(String username, String requestedTenant, boolean remember) {
@@ -60,7 +60,7 @@ public class AuthorizationService {
     private AuthorizationContext resolve(String username, String requestedTenant, String preferredRole,
                                          boolean remember) {
         ActiveUser user = repository.findActiveUser(username)
-                .orElseThrow(() -> new UserNotAuthorizedException("Utente non trovato o non attivo"));
+                .orElseThrow(() -> new UserNotAuthorizedException("User not found or not active"));
 
         List<GrantRow> grants = repository.findGrants(user.id());
         SortedMap<String, String> tenants = new TreeMap<>();
@@ -71,7 +71,7 @@ public class AuthorizationService {
         }
 
         if (tenants.isEmpty()) {
-            throw new UserNotAuthorizedException("Nessun ruolo assegnato");
+            throw new UserNotAuthorizedException("No roles assigned");
         }
 
         String tenant = selectTenant(requestedTenant, user.lastTenantId(), tenants);
@@ -113,7 +113,7 @@ public class AuthorizationService {
                 Collections.unmodifiableSortedMap(operational.isEmpty() ? new TreeMap<>() : base));
     }
 
-    /** Il ruolo preferito se l'utente lo ha, altrimenti l'ultimo usato, altrimenti il primo; null senza ruoli. */
+    /** The preferred role if the user has it, otherwise the last used, otherwise the first; null without roles. */
     private static String selectRole(String preferredRole, String lastRole, SortedMap<String, String> operational) {
         if (operational.isEmpty()) {
             return null;
@@ -130,7 +130,7 @@ public class AuthorizationService {
     private static String selectTenant(String requestedTenant, String lastTenant, SortedMap<String, String> tenants) {
         if (requestedTenant != null && !requestedTenant.isBlank()) {
             if (!tenants.containsKey(requestedTenant)) {
-                throw new UserNotAuthorizedException("Nessun ruolo sul tenant richiesto");
+                throw new UserNotAuthorizedException("No roles on the requested tenant");
             }
             return requestedTenant;
         }

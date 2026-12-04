@@ -10,7 +10,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 
-/** Una sola catena: BFF, amministrazione RBAC e API di dominio nello stesso deployable. */
+/** A single chain: BFF, RBAC administration and domain API in the same deployable. */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {

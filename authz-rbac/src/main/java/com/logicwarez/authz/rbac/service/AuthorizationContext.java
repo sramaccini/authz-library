@@ -6,12 +6,12 @@ import java.util.SortedSet;
 import java.util.TreeMap;
 
 /**
- * Contesto di autorizzazione risolto per un utente su un tenant.
+ * Authorization context resolved for a user on a tenant.
  *
- * @param availableTenants tenant su cui l'utente ha ruoli: codice -> etichetta da mostrare
- * @param operationalRoles ruoli operativi dell'utente sul tenant: codice -> etichetta da mostrare; vuoto se non ne ha
- * @param currentRole      ruolo operativo attivo, null senza ruoli operativi: {@code permissions} sono quelli dei
- *                         ruoli di base piu' questo
+ * @param availableTenants tenants the user has roles on: code -> label to display
+ * @param operationalRoles the user's operational roles on the tenant: code -> label to display; empty if none
+ * @param currentRole      active operational role, null without operational roles: {@code permissions} are those of
+ *                         the base roles plus this one
  */
 public record AuthorizationContext(
         String username,
@@ -30,14 +30,14 @@ public record AuthorizationContext(
         baseRoles = baseRoles == null ? Collections.unmodifiableSortedMap(new TreeMap<>()) : baseRoles;
     }
 
-    /** Senza le etichette dei ruoli di base (2.7.0). */
+    /** Without the labels of the base roles (2.7.0). */
     public AuthorizationContext(String username, String email, String tenantId, SortedSet<String> roles,
                                 SortedSet<String> permissions, SortedMap<String, String> availableTenants,
                                 SortedMap<String, String> operationalRoles, String currentRole) {
         this(username, email, tenantId, roles, permissions, availableTenants, operationalRoles, currentRole, null);
     }
 
-    /** Senza ruoli operativi. */
+    /** Without operational roles. */
     public AuthorizationContext(String username, String email, String tenantId, SortedSet<String> roles,
                                 SortedSet<String> permissions, SortedMap<String, String> availableTenants) {
         this(username, email, tenantId, roles, permissions, availableTenants, null, null, null);

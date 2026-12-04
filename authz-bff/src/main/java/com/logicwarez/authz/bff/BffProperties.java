@@ -13,8 +13,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Configurazione del BFF incorporato. Cookie, timeout di inattivita' e Redis sono le proprieta' standard
- * di Spring Boot e Spring Session (server.servlet.session.*, spring.session.*, spring.data.redis.*).
+ * Configuration of the embedded BFF. Cookie, inactivity timeout and Redis are the standard properties
+ * of Spring Boot and Spring Session (server.servlet.session.*, spring.session.*, spring.data.redis.*).
  */
 @Validated
 @ConfigurationProperties("authz.bff")
@@ -29,27 +29,27 @@ public record BffProperties(@Valid @DefaultValue Oidc oidc,
                             @Valid @DefaultValue TokenRelay tokenRelay) {
 
     /**
-     * Token relay: il login lascia access e refresh token dello IAM nella sessione, per inoltrarli a servizi separati
-     * con {@link SessionAccessTokens}. Spento: i token vengono eliminati subito dopo il login.
+     * Token relay: the login leaves the IAM's access and refresh tokens in the session, to forward them to separate
+     * services with {@link SessionAccessTokens}. Off: the tokens are deleted right after the login.
      *
-     * @param clockSkew anticipo con cui un access token in scadenza viene rinnovato
+     * @param clockSkew how early an expiring access token is renewed
      */
     public record TokenRelay(@DefaultValue("false") boolean enabled,
                              @DefaultValue("60s") @NotNull Duration clockSkew) {
     }
 
     /**
-     * Login recente prima delle azioni sensibili: sui percorsi indicati una sessione autenticata sullo IAM da piu' di
-     * {@code maxAge} riceve {@code 401} (Problem {@code urn:problem:authz:recent-login-required}). Spento con
-     * {@code paths} vuoto.
+     * Recent login before sensitive actions: on the given paths a session authenticated on the IAM more than
+     * {@code maxAge} ago gets {@code 401} (Problem {@code urn:problem:authz:recent-login-required}). Off with
+     * empty {@code paths}.
      *
-     * @param paths percorsi, con il metodo facoltativo davanti: {@code /api/admin/**}, {@code POST /api/me/tokens}
+     * @param paths paths, optionally preceded by the method: {@code /api/admin/**}, {@code POST /api/me/tokens}
      */
     public record RecentLogin(@DefaultValue("15m") @NotNull Duration maxAge,
                               @DefaultValue List<String> paths) {
     }
 
-    /** Limite per utente sulle richieste delle sessioni del browser, con contatore condiviso su Redis. */
+    /** Per-user limit on the requests of browser sessions, with a counter shared on Redis. */
     public record SessionRateLimit(@DefaultValue("false") boolean enabled,
                                    @DefaultValue("/api/**") List<String> paths,
                                    @DefaultValue("600") @Positive int maxRequests,
@@ -58,28 +58,28 @@ public record BffProperties(@Valid @DefaultValue Oidc oidc,
     }
 
     /**
-     * OIDC Back-Channel Logout: lo IAM chiama {@code POST /bff/backchannel-logout} e il BFF chiude le sessioni
-     * collegate. Serve Redis con {@code spring.session.data.redis.repository-type=indexed}.
+     * OIDC Back-Channel Logout: the IAM calls {@code POST /bff/backchannel-logout} and the BFF closes the linked
+     * sessions. Requires Redis with {@code spring.session.data.redis.repository-type=indexed}.
      *
-     * @param redisKeyPrefix prefisso delle chiavi che collegano {@code sid}/{@code sub} dello IAM all'utente
+     * @param redisKeyPrefix prefix of the keys linking the IAM's {@code sid}/{@code sub} to the user
      */
     public record BackchannelLogout(@DefaultValue("false") boolean enabled,
                                     @DefaultValue("authz:oidc:") @NotBlank String redisKeyPrefix) {
     }
 
-    /** @param nameClaim claim con il nome completo da mostrare (campo name di /bff/user) */
+    /** @param nameClaim claim with the full name to display (name field of /bff/user) */
     public record Oidc(@DefaultValue("iam") @NotBlank String registrationId,
                        @DefaultValue("preferred_username") @NotBlank String usernameClaim,
                        @DefaultValue("name") @NotBlank String nameClaim) {
     }
 
     /**
-     * @param loginSuccessUrl home delle applicazioni: destinazione del login senza pagina di ritorno
-     * @param allowedOrigins  origini delle applicazioni: pagine di ritorno del login e header Origin ammessi
-     *                        (l'origine pubblica del BFF e' sempre ammessa)
+     * @param loginSuccessUrl home of the applications: login destination without a return page
+     * @param allowedOrigins  origins of the applications: login return pages and allowed Origin headers
+     *                        (the BFF's public origin is always allowed)
      */
 
-    /** @param absoluteTimeout durata massima di una sessione anche se l'utente resta attivo */
+    /** @param absoluteTimeout maximum lifetime of a session even if the user stays active */
     public record Session(@DefaultValue("10h") @NotNull Duration absoluteTimeout) {
     }
 
@@ -89,7 +89,7 @@ public record BffProperties(@Valid @DefaultValue Oidc oidc,
                            @DefaultValue List<String> allowedOrigins) {
     }
 
-    /** Limite per IP sugli ingressi del login OIDC, con contatore condiviso su Redis. */
+    /** Per-IP limit on the OIDC login entry points, with a counter shared on Redis. */
     public record LoginRateLimit(@DefaultValue("true") boolean enabled,
                                  @DefaultValue("20") @Positive int maxRequests,
                                  @DefaultValue("1m") @NotNull Duration window,
@@ -97,13 +97,13 @@ public record BffProperties(@Valid @DefaultValue Oidc oidc,
     }
 
     /**
-     * Accesso con un token ({@code Authorization: Bearer}) per strumenti e integrazioni che non tengono una sessione:
-     * un access token dello IAM (utente o service account) o un token di accesso personale ({@code pat_...}).
+     * Access with a token ({@code Authorization: Bearer}) for tools and integrations that do not keep a session:
+     * an IAM access token (user or service account) or a personal access token ({@code pat_...}).
      *
-     * @param paths          percorsi su cui il token e' accettato (altrove l'header e' ignorato)
-     * @param issuerUri      emittente dei token; vuoto: quello del provider OIDC del login
-     * @param allowedClients client ({@code azp}) i cui token sono accettati; vuoto: tutti i client dell'emittente
-     * @param tenantHeader   header con il tenant della richiesta; senza, l'ultimo tenant usato dall'utente
+     * @param paths          paths where the token is accepted (elsewhere the header is ignored)
+     * @param issuerUri      issuer of the tokens; empty: that of the login's OIDC provider
+     * @param allowedClients clients ({@code azp}) whose tokens are accepted; empty: all clients of the issuer
+     * @param tenantHeader   header with the request's tenant; without it, the user's last used tenant
      */
     public record Bearer(@DefaultValue("false") boolean enabled,
                          @DefaultValue("/api/**") List<String> paths,
@@ -113,7 +113,7 @@ public record BffProperties(@Valid @DefaultValue Oidc oidc,
                          @Valid @DefaultValue RateLimit rateLimit) {
     }
 
-    /** Limite per utente (o service account) sulle richieste con un token, con contatore condiviso su Redis. */
+    /** Per-user (or service account) limit on requests with a token, with a counter shared on Redis. */
     public record RateLimit(@DefaultValue("true") boolean enabled,
                             @DefaultValue("600") @Positive int maxRequests,
                             @DefaultValue("1m") @NotNull Duration window,

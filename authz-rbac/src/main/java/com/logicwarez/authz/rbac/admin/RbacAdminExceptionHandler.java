@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.net.URI;
 
-/** Errori in formato RFC 9457 (application/problem+json), senza dettagli interni. */
+/** Errors in RFC 9457 format (application/problem+json), without internal details. */
 @RestControllerAdvice(assignableTypes = RbacAdminController.class)
 public class RbacAdminExceptionHandler {
 

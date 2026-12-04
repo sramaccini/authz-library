@@ -2,13 +2,13 @@ package com.logicwarez.authz.session;
 
 import java.util.SortedSet;
 
-/** L'utente ha ruoli su piu' tenant e non e' stato indicato quale usare. */
+/** The user has roles on several tenants and none was chosen. */
 public class TenantSelectionRequiredException extends RuntimeException {
 
     private final SortedSet<String> availableTenants;
 
     public TenantSelectionRequiredException(SortedSet<String> availableTenants) {
-        super("Selezione del tenant richiesta");
+        super("Tenant selection required");
         this.availableTenants = availableTenants;
     }
 

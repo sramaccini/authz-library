@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.SortedSet;
 
-/** Modelli JSON dell'API di amministrazione RBAC (/api/v1/admin). */
+/** JSON models of the RBAC administration API (/api/v1/admin). */
 public final class AdminApi {
 
     static final String ROLE_CODE = "^[A-Z][A-Z0-9_]{1,99}$";
@@ -28,14 +28,14 @@ public final class AdminApi {
     }
 
     /**
-     * @param base ruolo di base: vale sempre; false per un ruolo operativo, uno attivo alla volta (ruoli operativi di
-     *             Quadrava, ADR-28)
+     * @param base base role: always applies; false for an operational role, one active at a time (Quadrava's
+     *             operational roles, ADR-28)
      */
     public record RoleView(String code, String description, boolean system, boolean base, int version,
                            SortedSet<String> permissions) {
     }
 
-    /** {@code base} assente: ruolo di base, come i ruoli creati prima dei ruoli operativi. */
+    /** {@code base} missing: base role, like the roles created before operational roles. */
     public record RoleCreateRequest(
             @NotNull @Pattern(regexp = ROLE_CODE) String code,
             @Size(max = 255) String description,
@@ -48,8 +48,8 @@ public final class AdminApi {
     }
 
     /**
-     * Sostituisce descrizione e permessi; version e' quella letta (blocco ottimistico). {@code base} assente lascia il
-     * ruolo di base o operativo com'e'.
+     * Replaces description and permissions; version is the one read (optimistic locking). A missing {@code base}
+     * leaves the role base or operational as it is.
      */
     public record RoleUpdateRequest(
             @Size(max = 255) String description,
@@ -70,7 +70,7 @@ public final class AdminApi {
             @Size(max = 255) String description) {
     }
 
-    /** Utente con le assegnazioni visibili all'amministratore (tenant -> ruoli). */
+    /** User with the assignments visible to the administrator (tenant -> roles). */
     public record UserView(String username, String email, boolean active,
                            Map<String, SortedSet<String>> assignments) {
     }
@@ -83,18 +83,18 @@ public final class AdminApi {
             @Email @Size(max = 255) String email) {
     }
 
-    /** Solo amministratore globale: lo stato vale su tutti i tenant. Campi null = invariati. */
+    /** Global administrator only: the status applies to all tenants. Null fields = unchanged. */
     public record UserUpdateRequest(Boolean active, @Email @Size(max = 255) String email) {
     }
 
     public record RoleAssignmentRequest(@NotNull @Size(max = 50) List<@Pattern(regexp = ROLE_CODE) String> roles) {
     }
 
-    /** Richiesta di pseudonimizzazione: il nome che sostituisce quello dell'utente nel registro di audit. */
+    /** Pseudonymization request: the name that replaces the user's in the audit log. */
     public record ForgetRequest(@NotNull @Pattern(regexp = USERNAME) String pseudonym) {
     }
 
-    /** Esito della pseudonimizzazione: voci di audit aggiornate e se la riga dell'utente e' stata eliminata. */
+    /** Pseudonymization outcome: audit entries updated and whether the user's row was deleted. */
     public record ForgetResult(String pseudonym, String tenant, int auditEntries, boolean userDeleted) {
     }
 

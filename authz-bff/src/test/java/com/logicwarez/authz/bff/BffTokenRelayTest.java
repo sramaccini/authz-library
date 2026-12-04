@@ -55,9 +55,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Token relay (authz.bff.token-relay) con le sessioni su un Redis vero: il client autorizzato del login resta nella
- * sessione, l'access token scaduto si rinnova con il refresh token su un token endpoint finto, il rinnovo fallito da'
- * un risultato vuoto. Senza Docker il test viene saltato.
+ * Token relay (authz.bff.token-relay) with sessions on a real Redis: the login's authorized client stays in the
+ * session, the expired access token is renewed with the refresh token on a fake token endpoint, a failed renewal gives
+ * an empty result. Without Docker the test is skipped.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(classes = BffTokenRelayTest.TestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -69,7 +69,7 @@ class BffTokenRelayTest {
     @ServiceConnection(name = "redis")
     static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7.4").withExposedPorts(6379);
 
-    /** Token endpoint finto dello IAM: rinnova rt-valido, rifiuta rt-revocato, fallisce una volta con rt-instabile. */
+    /** Fake IAM token endpoint: renews rt-valid, rejects rt-revoked, fails once with rt-flaky. */
     static final HttpServer IAM;
     static final AtomicInteger REFRESHES = new AtomicInteger();
     static final AtomicInteger FLAKY = new AtomicInteger();
@@ -92,15 +92,15 @@ class BffTokenRelayTest {
             if (!"refresh_token".equals(form.get("grant_type"))) {
                 status = 400;
                 body = "{\"error\":\"unsupported_grant_type\"}";
-            } else if ("rt-revocato".equals(refresh)) {
+            } else if ("rt-revoked".equals(refresh)) {
                 status = 400;
                 body = "{\"error\":\"invalid_grant\",\"error_description\":\"Token is not active\"}";
-            } else if ("rt-instabile".equals(refresh) && FLAKY.getAndIncrement() == 0) {
+            } else if ("rt-flaky".equals(refresh) && FLAKY.getAndIncrement() == 0) {
                 status = 503;
                 body = "{\"error\":\"temporarily_unavailable\"}";
             } else {
                 status = 200;
-                body = "{\"access_token\":\"at-rinnovato-" + REFRESHES.incrementAndGet()
+                body = "{\"access_token\":\"at-renewed-" + REFRESHES.incrementAndGet()
                         + "\",\"token_type\":\"Bearer\",\"expires_in\":300,\"refresh_token\":\"" + refresh + "\"}";
             }
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
@@ -141,7 +141,7 @@ class BffTokenRelayTest {
     SessionAccessTokens tokens;
 
     @Test
-    void ilLoginOidcSalvaIlClientNellaSessione() {
+    void oidcLoginSavesTheClientInTheSession() {
         var login = chain.getFilters().stream()
                 .filter(f -> f instanceof org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter)
                 .findFirst().orElseThrow();
@@ -150,45 +150,45 @@ class BffTokenRelayTest {
     }
 
     @Test
-    void tokenValidoInoltratoSenzaRinnovo() throws Exception {
-        Browser browser = signIn("valido", "at-originale", Instant.now().plusSeconds(300), "rt-valido");
+    void validTokenForwardedWithoutRenewal() throws Exception {
+        Browser browser = signIn("valid", "at-original", Instant.now().plusSeconds(300), "rt-valid");
         int before = REFRESHES.get();
-        assertThat(browser.send("GET", "/api/relay").body()).isEqualTo("at-originale");
-        assertThat(browser.send("GET", "/api/relay").body()).isEqualTo("at-originale");
+        assertThat(browser.send("GET", "/api/relay").body()).isEqualTo("at-original");
+        assertThat(browser.send("GET", "/api/relay").body()).isEqualTo("at-original");
         assertThat(REFRESHES.get()).isEqualTo(before);
     }
 
     @Test
-    void tokenScadutoRinnovatoESalvatoNellaSessione() throws Exception {
-        Browser browser = signIn("scaduto", "at-vecchio", Instant.now().minusSeconds(10), "rt-valido");
+    void expiredTokenRenewedAndSavedInTheSession() throws Exception {
+        Browser browser = signIn("expired", "at-old", Instant.now().minusSeconds(10), "rt-valid");
         HttpResponse<String> first = browser.send("GET", "/api/relay");
         assertThat(first.statusCode()).isEqualTo(200);
-        assertThat(first.body()).startsWith("at-rinnovato-");
-        assertThat(browser.send("GET", "/api/relay").body()).as("riletto da Redis, senza un altro rinnovo")
+        assertThat(first.body()).startsWith("at-renewed-");
+        assertThat(browser.send("GET", "/api/relay").body()).as("read back from Redis, without another renewal")
                 .isEqualTo(first.body());
 
-        Browser expiring = signIn("inscadenza", "at-quasi", Instant.now().plusSeconds(30), "rt-valido");
-        assertThat(expiring.send("GET", "/api/relay").body()).as("entro clock-skew").startsWith("at-rinnovato-");
+        Browser expiring = signIn("expiring", "at-expiring", Instant.now().plusSeconds(30), "rt-valid");
+        assertThat(expiring.send("GET", "/api/relay").body()).as("within clock-skew").startsWith("at-renewed-");
     }
 
     @Test
-    void refreshTokenRevocato401EClientTolto() throws Exception {
-        Browser browser = signIn("revocato", "at-vecchio", Instant.now().minusSeconds(10), "rt-revocato");
+    void revokedRefreshToken401AndClientRemoved() throws Exception {
+        Browser browser = signIn("revoked", "at-old", Instant.now().minusSeconds(10), "rt-revoked");
         assertThat(browser.send("GET", "/api/relay").statusCode()).isEqualTo(401);
-        assertThat(browser.send("GET", "/api/relay").body()).as("client tolto dalla sessione").isEqualTo("none");
-        assertThat(browser.send("GET", "/bff/user").statusCode()).as("la sessione resta").isEqualTo(200);
+        assertThat(browser.send("GET", "/api/relay").body()).as("client removed from the session").isEqualTo("none");
+        assertThat(browser.send("GET", "/bff/user").statusCode()).as("the session stays").isEqualTo(200);
     }
 
     @Test
-    void iamNonRaggiungibileIlClientResta() throws Exception {
-        Browser browser = signIn("instabile", "at-vecchio", Instant.now().minusSeconds(10), "rt-instabile");
+    void iamUnreachableTheClientStays() throws Exception {
+        Browser browser = signIn("flaky", "at-old", Instant.now().minusSeconds(10), "rt-flaky");
         assertThat(browser.send("GET", "/api/relay").statusCode()).isEqualTo(401);
-        assertThat(browser.send("GET", "/api/relay").body()).as("secondo tentativo").startsWith("at-rinnovato-");
+        assertThat(browser.send("GET", "/api/relay").body()).as("second attempt").startsWith("at-renewed-");
     }
 
     @Test
-    void conIlLogoutIlTokenSparisce() throws Exception {
-        Browser browser = signIn("logout", "at-originale", Instant.now().plusSeconds(300), "rt-valido");
+    void withLogoutTheTokenIsGone() throws Exception {
+        Browser browser = signIn("logout", "at-original", Instant.now().plusSeconds(300), "rt-valid");
         assertThat(browser.send("GET", "/api/relay").statusCode()).isEqualTo(200);
         String session = browser.cookies.get("SESSION");
         assertThat(browser.send("POST", "/logout", "X-XSRF-TOKEN", browser.cookies.get("XSRF-TOKEN")).statusCode())
@@ -196,7 +196,7 @@ class BffTokenRelayTest {
         Browser stale = new Browser();
         stale.cookies.put("SESSION", session);
         assertThat(stale.send("GET", "/api/relay").statusCode()).isEqualTo(401);
-        assertThat(stale.send("GET", "/test/relay-anonymous").body()).as("senza sessione").isEqualTo("empty");
+        assertThat(stale.send("GET", "/test/relay-anonymous").body()).as("without a session").isEqualTo("empty");
     }
 
     private Browser signIn(String user, String accessToken, Instant expiresAt, String refreshToken) throws Exception {
@@ -257,7 +257,7 @@ class BffTokenRelayTest {
             return http.build();
         }
 
-        /** Come il filtro di inoltro di un'applicazione: il token o 401. */
+        /** Like an application's forwarding filter: the token or 401. */
         @RestController
         static class Relay {
 
@@ -272,7 +272,7 @@ class BffTokenRelayTest {
 
             @GetMapping("/api/relay")
             ResponseEntity<String> relay(HttpServletRequest request, HttpServletResponse response) {
-                // "none": nessun client autorizzato nella sessione (attributo di HttpSessionOAuth2AuthorizedClientRepository)
+                // "none": no authorized client in the session (HttpSessionOAuth2AuthorizedClientRepository attribute)
                 var session = request.getSession(false);
                 if (session == null || !(session.getAttribute(CLIENTS_ATTRIBUTE) instanceof Map<?, ?> clients)
                         || clients.isEmpty()) {
@@ -302,7 +302,7 @@ class BffTokenRelayTest {
                 this.registrations = registrations;
             }
 
-            /** Il ritorno dallo IAM: client autorizzato salvato come fa OAuth2LoginAuthenticationFilter, poi l'esito. */
+            /** Return from the IAM: client saved as OAuth2LoginAuthenticationFilter does it, then the outcome. */
             @GetMapping("/test/signin")
             void signIn(@RequestParam String user, @RequestParam String access, @RequestParam long expires,
                         @RequestParam String refresh, HttpServletRequest request, HttpServletResponse response)

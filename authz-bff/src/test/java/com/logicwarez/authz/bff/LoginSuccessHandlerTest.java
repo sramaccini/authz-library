@@ -56,7 +56,7 @@ class LoginSuccessHandlerTest {
     }
 
     @Test
-    void salvaIlContestoInSessioneConTenantScelto() throws Exception {
+    void savesTheContextInTheSessionWithTheChosenTenant() throws Exception {
         var request = new MockHttpServletRequest();
         request.getSession().setAttribute(LoginSupport.TENANT_HINT, "TENANT_B");
         var response = login((u, t) -> new AuthorizationResolver.Resolved(u, "m@x.it", t,
@@ -70,24 +70,24 @@ class LoginSuccessHandlerTest {
                 .isEqualTo("mario.rossi");
         assertThat(request.getSession().getAttribute(LoginSupport.TENANT_HINT)).isNull();
         assertThat(ctx.name()).isEqualTo("Mario Rossi");
-        assertThat(ctx.email()).as("l'email del resolver prevale sul claim").isEqualTo("m@x.it");
+        assertThat(ctx.email()).as("the resolver's email wins over the claim").isEqualTo("m@x.it");
         assertThat(ctx.tenants()).containsExactly(new SessionContext.Tenant("TENANT_B", "Sede B"));
         assertThat(response.getRedirectedUrl()).isEqualTo("https://app/");
     }
 
     @Test
-    void tornaAllaPaginaIndicataDaBffLogin() throws Exception {
+    void returnsToThePageGivenToBffLogin() throws Exception {
         var request = new MockHttpServletRequest();
         request.getSession().setAttribute(LoginSupport.RETURN_TO, "https://app/board?id=7");
         var response = login((u, t) -> new AuthorizationResolver.Resolved(u, null, "T", List.of(), List.of()), request);
         assertThat(response.getRedirectedUrl()).isEqualTo("https://app/board?id=7");
         assertThat(request.getSession().getAttribute(LoginSupport.RETURN_TO)).isNull();
         assertThat(((SessionContext) request.getSession().getAttribute(SessionContext.ATTRIBUTE)).email())
-                .as("resolver senza email: claim email dello IAM").isEqualTo("mario@iam.it");
+                .as("resolver without email: the IAM email claim").isEqualTo("mario@iam.it");
     }
 
     @Test
-    void utenteNonAbilitatoInvalidaLaSessione() throws Exception {
+    void userNotEnabledInvalidatesTheSession() throws Exception {
         var request = new MockHttpServletRequest();
         var session = request.getSession();
         var response = login((u, t) -> { throw new UserNotAuthorizedException("no"); }, request);
@@ -96,14 +96,14 @@ class LoginSuccessHandlerTest {
     }
 
     @Test
-    void piuTenantSenzaSceltaChiedeLaSelezione() throws Exception {
+    void severalTenantsWithoutChoiceAskForSelection() throws Exception {
         var response = login((u, t) -> { throw new TenantSelectionRequiredException(new TreeSet<>(List.of("A", "B"))); },
                 new MockHttpServletRequest());
         assertThat(response.getRedirectedUrl()).isEqualTo("https://app/login-error?error=tenant_selection_required");
     }
 
     @Test
-    void sessioneOltreLaScadenzaAssolutaNonVale() {
+    void sessionPastAbsoluteExpiryIsNotValid() {
         var ctx = new SessionContext("u", null, null, "T", List.of(), List.of(), List.of(), NOW, NOW.plusSeconds(60));
         assertThat(ctx.isExpiredAt(NOW.plusSeconds(59))).isFalse();
         assertThat(ctx.isExpiredAt(NOW.plusSeconds(60))).isTrue();

@@ -34,22 +34,22 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
- * Amministrazione RBAC con le regole di sicurezza:
- * - l'amministratore delegato opera solo sul tenant della propria sessione;
- * - ruoli, tenant e stato degli utenti sono riservati all'amministratore globale (valgono per tutti i tenant);
- * - i permessi con azione "...global" stanno solo nei ruoli di sistema e un amministratore delegato non puo' assegnare
- *   ne' togliere ruoli che li contengono: nessuna promozione ad amministratore globale;
- * - nessuno modifica la propria utenza: insieme alla regola precedente garantisce che resti sempre
- *   almeno un amministratore globale;
- * - ogni modifica e' registrata in rbac_audit nella stessa transazione.
- * Le modifiche hanno effetto al login successivo degli utenti coinvolti (ruoli e permessi sono copiati
- * nella sessione al login); per un effetto immediato si revocano le sessioni tramite il BFF.
+ * RBAC administration with the security rules:
+ * - a delegated administrator works only on the tenant of their own session;
+ * - roles, tenants and user status are reserved to the global administrator (they apply to all tenants);
+ * - permissions with a "...global" action are only in system roles, and a delegated administrator cannot assign
+ *   or remove roles that contain them: no promotion to global administrator;
+ * - nobody modifies their own account: together with the previous rule this guarantees there is always
+ *   at least one global administrator;
+ * - every change is recorded in rbac_audit in the same transaction.
+ * Changes take effect at the next login of the users involved (roles and permissions are copied into
+ * the session at login); for an immediate effect, revoke the sessions through the BFF.
  */
 @Service
 public class RbacAdminService {
 
     private static final Logger log = LoggerFactory.getLogger(RbacAdminService.class);
-    /** Azione dei permessi riservati a GLOBAL_ADMIN (authz.rbac.manageglobal, authz.session.revokeglobal). */
+    /** Action of the permissions reserved to GLOBAL_ADMIN (authz.rbac.manageglobal, authz.session.revokeglobal). */
     private static final String GLOBAL_SUFFIX = "global";
     private static final int MAX_PAGE = 200;
 
@@ -61,7 +61,7 @@ public class RbacAdminService {
         this.json = json;
     }
 
-    // --- Catalogo e ruoli ---
+    // --- Catalog and roles ---
 
     @Transactional(readOnly = true)
     public List<PermissionView> permissions() {
@@ -114,7 +114,7 @@ public class RbacAdminService {
         audit(actor, "ROLE_DELETED", "ROLE", code, null, before, null);
     }
 
-    // --- Tenant ---
+    // --- Tenants ---
 
     @Transactional(readOnly = true)
     public List<TenantView> tenants(AdminScope actor) {
@@ -142,7 +142,7 @@ public class RbacAdminService {
         return repository.tenantUsers(tenant, Math.clamp(limit, 1, MAX_PAGE), Math.max(offset, 0));
     }
 
-    // --- Utenti ---
+    // --- Users ---
 
     @Transactional(readOnly = true)
     public UserView user(AdminScope actor, String username) {
@@ -175,7 +175,7 @@ public class RbacAdminService {
         return view(actor, after);
     }
 
-    /** Sostituisce i ruoli dell'utente su un tenant (lista vuota = nessun ruolo su quel tenant). */
+    /** Replaces the user's roles on a tenant (empty list = no roles on that tenant). */
     @Transactional
     public UserView replaceUserRoles(AdminScope actor, String tenant, String username, RoleAssignmentRequest request) {
         actor.requireTenant(tenant);
@@ -214,8 +214,8 @@ public class RbacAdminService {
     }
 
     /**
-     * L'utente, se esiste, con le assegnazioni visibili all'amministratore. A differenza di {@link #user} non lancia
-     * eccezioni per un utente sconosciuto: dentro la transazione del chiamante non la segna rollback-only.
+     * The user, if it exists, with the assignments visible to the administrator. Unlike {@link #user} it does not
+     * throw for an unknown user: inside the caller's transaction it does not mark it rollback-only.
      */
     @Transactional(readOnly = true)
     public Optional<UserView> findUser(AdminScope actor, String username) {
@@ -223,17 +223,19 @@ public class RbacAdminService {
     }
 
     /**
-     * Toglie il nome dell'utente dal tenant (pseudonimizzazione, ASVS 8.3.2), dopo che l'applicazione gli ha tolto i
-     * ruoli ({@link #replaceUserRoles} con lista vuota), nella stessa transazione:
+     * Removes the user's name from the tenant (pseudonymization, ASVS 8.3.2), after the application has removed
+     * their roles ({@link #replaceUserRoles} with an empty list), in the same transaction:
      * <ul>
-     *   <li>nelle voci di audit del tenant il nome diventa {@code pseudonym} in autore, oggetto e valori JSON;</li>
-     *   <li>se l'utente non ha piu' ruoli su nessun tenant la sua riga (email, token personali) viene eliminata e il nome
-     *       sparisce anche dalle voci di audit senza tenant (token, attivazione); un amministratore delegato non
-     *       elimina un utente disattivato dall'amministratore globale (la riga resta, {@code userDeleted} false);</li>
-     *   <li>una voce USER_FORGOTTEN con il solo pseudonimo.</li>
+     *   <li>in the tenant's audit entries the name becomes {@code pseudonym} in actor, target and JSON values;</li>
+     *   <li>if the user has no roles left on any tenant their row (email, personal tokens) is deleted and the name
+     *       also disappears from the audit entries without a tenant (tokens, activation); a delegated
+     *       administrator does not delete a user deactivated by the global administrator (the row stays,
+     *       {@code userDeleted} false);</li>
+     *   <li>a USER_FORGOTTEN entry with only the pseudonym.</li>
      * </ul>
-     * Regole di replaceUserRoles: tenant dell'amministratore, mai se stessi; l'utente non deve avere ruoli sul tenant
-     * (quindi nemmeno ruoli con permessi globali). Si puo' ripetere: con l'utente gia' eliminato aggiorna solo l'audit.
+     * Rules of replaceUserRoles: the administrator's tenant, never oneself; the user must have no roles on the tenant
+     * (hence no roles with global permissions either). It can be repeated: with the user already deleted it only
+     * updates the audit.
      */
     @Transactional
     public ForgetResult forgetUser(AdminScope actor, String tenant, String username, String pseudonym) {
@@ -272,7 +274,7 @@ public class RbacAdminService {
         return result;
     }
 
-    /** Lo stato JSON con ogni stringa uguale al nome sostituita dallo pseudonimo (anche dentro liste e oggetti). */
+    /** The JSON state with every string equal to the name replaced by the pseudonym (also inside lists and objects). */
     private String pseudonymize(String state, String username, String pseudonym) {
         if (state == null) {
             return null;
@@ -302,12 +304,12 @@ public class RbacAdminService {
     public List<AuditEntry> audit(AdminScope actor, String tenant, int limit, int offset) {
         String scope = tenant;
         if (!actor.isGlobal()) {
-            scope = actor.tenantId(); // l'amministratore delegato vede solo il proprio tenant
+            scope = actor.tenantId(); // a delegated administrator sees only their own tenant
         }
         return repository.listAudit(scope, Math.clamp(limit, 1, MAX_PAGE), Math.max(offset, 0));
     }
 
-    // --- Supporto ---
+    // --- Support ---
 
     private UserView view(AdminScope actor, UserRow user) {
         SortedMap<String, SortedSet<String>> visible = new TreeMap<>();
@@ -336,7 +338,7 @@ public class RbacAdminService {
         return role;
     }
 
-    /** Permessi esistenti nel catalogo e non riservati ai ruoli di sistema. */
+    /** Permissions in the catalog and not reserved to system roles. */
     private Set<String> validatePermissions(List<String> requested) {
         Set<String> permissions = new TreeSet<>(requested);
         Set<String> global = new TreeSet<>();

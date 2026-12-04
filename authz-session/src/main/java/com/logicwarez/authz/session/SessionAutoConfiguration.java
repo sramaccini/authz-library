@@ -7,12 +7,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.data.redis.serializer.RedisSerializer;
 
-/** Serializzazione delle sessioni su Redis che non fallisce sugli attributi di un'altra versione. */
+/** Serialization of sessions on Redis that does not fail on attributes from another version. */
 @AutoConfiguration
 @ConditionalOnClass(RedisSerializer.class)
 public class SessionAutoConfiguration {
 
-    /** Nome con cui Spring Session Data Redis cerca la serializzazione degli attributi. */
+    /** Name under which Spring Session Data Redis looks up the attribute serializer. */
     public static final String SESSION_SERIALIZER = "springSessionDefaultRedisSerializer";
 
     @Bean(SESSION_SERIALIZER)

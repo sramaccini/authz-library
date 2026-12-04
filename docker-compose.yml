@@ -1,4 +1,4 @@
-# Infrastruttura locale di sviluppo (NON per produzione)
+# Local development infrastructure (NOT for production)
 services:
   postgres:
     image: postgres:17
@@ -23,12 +23,12 @@ services:
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
-      # Sostituiti nei placeholder di keycloak/import/enterprise-realm.json (valori da .env, vedi .env.example)
+      # Substituted into the placeholders of keycloak/import/enterprise-realm.json (values from .env, see .env.example)
       BFF_CLIENT_SECRET: ${BFF_CLIENT_SECRET:?impostare BFF_CLIENT_SECRET in .env}
       DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?impostare DEMO_USER_PASSWORD in .env}
     volumes:
       - ./keycloak/import:/opt/keycloak/data/import:ro
-    # back-channel logout: Keycloak chiama il BFF che gira sull'host (gia' risolto da Docker Desktop, serve su Linux)
+    # back-channel logout: Keycloak calls the BFF on the host (already resolved by Docker Desktop, needed on Linux)
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

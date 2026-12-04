@@ -8,13 +8,13 @@ import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * JdbcClient delle tabelle RBAC: con {@code authz.rbac.schema} impostato qualifica le tabelle con lo schema
- * (dopo FROM, JOIN, INTO, UPDATE), cosi' le query non dipendono dal search_path dell'applicazione. Senza schema le
- * query restano come sono (schema predefinito della connessione, come fino alla 2.1).
+ * JdbcClient for the RBAC tables: with {@code authz.rbac.schema} set it qualifies the tables with the schema
+ * (after FROM, JOIN, INTO, UPDATE), so the queries do not depend on the application's search_path. Without a schema
+ * the queries stay as they are (the connection's default schema, as up to 2.1).
  */
 public class RbacJdbc {
 
-    /** Tabelle create dalle migrazioni di authz-rbac. */
+    /** Tables created by the authz-rbac migrations. */
     private static final Pattern TABLE = Pattern.compile(
             "(?i)\\b(FROM|JOIN|INTO|UPDATE)(\\s+)(app_user|app_role|app_permission|role_permission|user_role|tenant"
                     + "|rbac_audit|personal_access_token)\\b");
@@ -26,7 +26,7 @@ public class RbacJdbc {
 
     public RbacJdbc(JdbcClient jdbc, String schema) {
         if (schema != null && !schema.isBlank() && !SCHEMA.matcher(schema).matches()) {
-            throw new IllegalArgumentException("authz.rbac.schema non valido: " + schema);
+            throw new IllegalArgumentException("Invalid authz.rbac.schema: " + schema);
         }
         this.jdbc = jdbc;
         this.schema = schema == null || schema.isBlank() ? null : schema;

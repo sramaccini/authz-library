@@ -64,7 +64,7 @@ class AuthorizationServiceTest {
 
         assertThat(ctx.roles()).containsExactly("CUP_OPERATOR");
         assertThat(ctx.permissions()).containsExactly("booking.appointment.manage");
-        // etichetta mancante: si mostra il codice
+        // missing label: the code is shown
         assertThat(ctx.availableTenants()).containsExactly(Map.entry("TENANT_A", "TENANT_A"),
                 Map.entry("TENANT_B", "Sede di Roma"));
         verify(repository).updateLastTenant(USER_ID, "TENANT_B");
@@ -85,7 +85,7 @@ class AuthorizationServiceTest {
 
     @Test
     void multipleTenantsWithoutHistoryUseTheFirstOne() {
-        user("TENANT_GONE"); // ultimo tenant su cui l'utente non ha piu' ruoli
+        user("TENANT_GONE"); // last tenant, on which the user no longer has roles
         when(repository.findGrants(USER_ID)).thenReturn(List.of(
                 new GrantRow("TENANT_B", null, "DOCTOR", null),
                 new GrantRow("TENANT_A", null, "DOCTOR", null)));
@@ -110,15 +110,15 @@ class AuthorizationServiceTest {
                 .isInstanceOf(UserNotAuthorizedException.class);
     }
 
-    // --- Ruoli operativi (ADR-28 di Quadrava) ---
+    // --- Operational roles (Quadrava's ADR-28) ---
 
-    /** Un ruolo di base e due operativi, la separazione dei compiti: chi inserisce un ordine non lo approva. */
+    /** One base role and two operational ones, separation of duties: whoever enters an order does not approve it. */
     private void operationalGrants() {
         when(repository.findGrants(USER_ID)).thenReturn(List.of(
-                new GrantRow("TENANT_A", null, "USER", "profile.profile.read", "Utente", true),
-                new GrantRow("TENANT_A", null, "CLERK", "orders.order.create", "Addetto", false),
+                new GrantRow("TENANT_A", null, "USER", "profile.profile.read", "User", true),
+                new GrantRow("TENANT_A", null, "CLERK", "orders.order.create", "Clerk", false),
                 new GrantRow("TENANT_A", null, "APPROVER", "orders.order.approve", null, false),
-                new GrantRow("TENANT_B", null, "AUDITOR", "audit.log.read", "Revisore", false)));
+                new GrantRow("TENANT_B", null, "AUDITOR", "audit.log.read", "Auditor", false)));
     }
 
     private void user(String lastTenant, String lastRole) {
@@ -133,9 +133,9 @@ class AuthorizationServiceTest {
         AuthorizationContext ctx = service.resolve("mario.rossi", "TENANT_A", "CLERK");
 
         assertThat(ctx.currentRole()).isEqualTo("CLERK");
-        // senza descrizione si mostra il codice; i ruoli di base non si scelgono
+        // without a description the code is shown; base roles are not chosen
         assertThat(ctx.operationalRoles()).containsExactly(Map.entry("APPROVER", "APPROVER"),
-                Map.entry("CLERK", "Addetto"));
+                Map.entry("CLERK", "Clerk"));
         assertThat(ctx.roles()).containsExactly("APPROVER", "CLERK", "USER");
         assertThat(ctx.permissions()).containsExactly("orders.order.create", "profile.profile.read");
         verify(repository).updateLastRole(USER_ID, "CLERK");
@@ -145,11 +145,11 @@ class AuthorizationServiceTest {
     void withoutAChoiceTheLastRoleThenTheFirst() {
         user("TENANT_A", "CLERK");
         operationalGrants();
-        assertThat(service.resolve("mario.rossi", null).currentRole()).as("ultimo usato").isEqualTo("CLERK");
+        assertThat(service.resolve("mario.rossi", null).currentRole()).as("last used").isEqualTo("CLERK");
 
-        user("TENANT_A", "AUDITOR"); // ultimo ruolo, ma di un altro tenant
-        assertThat(service.resolve("mario.rossi", null).currentRole()).as("primo per codice").isEqualTo("APPROVER");
-        // un ruolo che l'utente non ha sul tenant non si attiva: vale l'ultimo o il primo
+        user("TENANT_A", "AUDITOR"); // last role, but of another tenant
+        assertThat(service.resolve("mario.rossi", null).currentRole()).as("first by code").isEqualTo("APPROVER");
+        // a role the user does not have on the tenant is not activated: the last or the first applies
         assertThat(service.resolve("mario.rossi", "TENANT_A", "ADMIN").permissions())
                 .containsExactly("orders.order.approve", "profile.profile.read");
     }

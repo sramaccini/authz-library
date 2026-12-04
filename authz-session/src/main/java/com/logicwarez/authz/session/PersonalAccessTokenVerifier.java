@@ -4,15 +4,15 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * Verifica un token di accesso personale presentato come {@code Authorization: Bearer}. Implementato da
- * {@code authz-rbac}; senza un bean di questo tipo il BFF accetta solo i token dello IAM.
+ * Verifies a personal access token presented as {@code Authorization: Bearer}. Implemented by
+ * {@code authz-rbac}; without a bean of this type the BFF accepts only IAM tokens.
  */
 public interface PersonalAccessTokenVerifier {
 
-    /** Prefisso dei token di accesso personali: distingue a colpo d'occhio un token personale da un JWT. */
+    /** Prefix of personal access tokens: tells a personal token from a JWT at a glance. */
     String PREFIX = "pat_";
 
-    /** @return utente e scadenza del token, vuoto se il token e' sconosciuto, revocato o scaduto */
+    /** @return user and expiry of the token, empty if the token is unknown, revoked or expired */
     Optional<Owner> verify(String token);
 
     record Owner(String username, Instant expiresAt) {

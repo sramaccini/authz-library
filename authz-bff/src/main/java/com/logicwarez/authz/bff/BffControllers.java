@@ -35,12 +35,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Endpoint del contratto BFF di Quadrava (contracts/bff.yaml): ingresso del login, utente corrente, cambio di
- * tenant e di ruolo operativo, logout; piu' la revoca delle sessioni per l'amministrazione.
+ * Endpoints of Quadrava's BFF contract (contracts/bff.yaml): login entry, current user, tenant and operational role
+ * switch, logout; plus session revocation for administration.
  */
 public final class BffControllers {
 
-    /** Percorsi da lasciare pubblici nella SecurityFilterChain dell'applicazione. */
+    /** Paths to leave public in the application's SecurityFilterChain. */
     public static final String[] PUBLIC_PATHS = {"/bff/login", BackChannelLogout.PATH};
 
     private static final Pattern TENANT = Pattern.compile("^[A-Za-z0-9_-]{1,50}$");
@@ -67,11 +67,11 @@ public final class BffControllers {
         }
 
         /**
-         * Avvia il login OIDC e, a login fatto, torna a {@code return} (solo pagine delle applicazioni: niente
-         * open redirect). Con una sessione gia' aperta torna subito indietro. Il tenant facoltativo viene
-         * ricordato fino al ritorno dallo IAM; senza, il resolver sceglie l'ultimo usato. Con {@code max_age}
-         * (secondi) si passa comunque dallo IAM, che chiede di nuovo le credenziali se la sua autenticazione e' piu'
-         * vecchia: serve dopo un {@code 401} di tipo recent-login-required.
+         * Starts the OIDC login and, once logged in, goes back to {@code return} (application pages only: no
+         * open redirect). With a session already open it goes back at once. The optional tenant is
+         * remembered until the return from the IAM; without it, the resolver picks the last used. With {@code max_age}
+         * (seconds) the login always goes through the IAM, which asks for the credentials again if its authentication
+         * is older: needed after a {@code 401} of type recent-login-required.
          */
         @GetMapping("/bff/login")
         public ResponseEntity<?> login(@RequestParam(name = "return", required = false) String returnTo,
@@ -99,7 +99,7 @@ public final class BffControllers {
                 return ResponseEntity.status(HttpStatus.FOUND).location(target.map(URI::create).orElse(home)).build();
             }
             HttpSession session = request.getSession();
-            // con max_age lo IAM chiede di nuovo le credenziali se la sua sessione e' piu' vecchia (login recente)
+            // with max_age the IAM asks for the credentials again if its session is older (recent login)
             if (seconds != null) {
                 session.setAttribute(SessionGuards.MAX_AGE, seconds);
             } else {
@@ -137,15 +137,15 @@ public final class BffControllers {
             this.permissions = permissions;
         }
 
-        /** Utente della sessione per la UI: niente token, niente identificativo di sessione, niente permessi. */
+        /** The session's user for the UI: no tokens, no session identifier, no permissions. */
         @GetMapping("/bff/user")
         public UserView user(@AuthenticationPrincipal SessionContext session) {
             return UserView.of(session);
         }
 
         /**
-         * Sposta la sessione su un altro dei tenant offerti all'utente: ruoli e permessi si risolvono di nuovo,
-         * la scadenza assoluta resta quella del login. POST con token CSRF, mai GET.
+         * Moves the session to another of the tenants offered to the user: roles and permissions are resolved again,
+         * the absolute expiry stays that of the login. POST with a CSRF token, never GET.
          */
         @PostMapping("/bff/tenant")
         public ResponseEntity<?> switchTenant(@RequestBody TenantSelection body,
@@ -159,23 +159,24 @@ public final class BffControllers {
             }
             AuthorizationResolver.Resolved resolved;
             try {
-                // lo stesso ruolo operativo, se l'utente lo ha anche sul nuovo tenant
+                // the same operational role, if the user also has it on the new tenant
                 resolved = resolver.resolve(current.username(), body.tenant(), current.currentRole());
             } catch (UserNotAuthorizedException e) {
                 return problem(HttpStatus.NOT_FOUND, "Tenant not offered to the user");
             } catch (RuntimeException e) {
-                log.error("Cambio di tenant fallito per {}: {}", current.username(), e.toString());
+                log.error("Tenant switch failed for {}: {}", current.username(), e.toString());
                 return problem(HttpStatus.SERVICE_UNAVAILABLE, "Service temporarily unavailable");
             }
             request.getSession().setAttribute(SessionContext.ATTRIBUTE, sessionOf(resolved, current));
-            log.info("Cambio di tenant: utente={} tenant={}", resolved.username(), resolved.tenantId());
+            log.info("Tenant switch: user={} tenant={}", resolved.username(), resolved.tenantId());
             return ResponseEntity.noContent().build();
         }
 
         /**
-         * Attiva un altro dei ruoli operativi offerti all'utente (ADR-28 di Quadrava): i permessi si risolvono di
-         * nuovo, per i ruoli di base piu' quello scelto, e cambia la loro versione; tenant e scadenza assoluta restano.
-         * POST con token CSRF, mai GET. Il corpo e' esattamente {@code {"role": "<id>"}}.
+         * Activates another of the operational roles offered to the user (Quadrava's ADR-28): the permissions are
+         * resolved again, for the base roles plus the chosen one, and their version changes; tenant and absolute expiry
+         * stay.
+         * POST with a CSRF token, never GET. The body is exactly {@code {"role": "<id>"}}.
          */
         @PostMapping("/bff/role")
         public ResponseEntity<?> switchRole(@RequestBody Map<String, Object> body,
@@ -193,22 +194,22 @@ public final class BffControllers {
             } catch (UserNotAuthorizedException e) {
                 return problem(HttpStatus.NOT_FOUND, "Role not offered to the user");
             } catch (RuntimeException e) {
-                log.error("Cambio di ruolo fallito per {}: {}", current.username(), e.toString());
+                log.error("Role switch failed for {}: {}", current.username(), e.toString());
                 return problem(HttpStatus.SERVICE_UNAVAILABLE, "Service temporarily unavailable");
             }
-            // ruolo tolto nel frattempo: la sessione resta com'era
+            // role removed in the meantime: the session stays as it was
             if (!role.equals(resolved.currentRole())) {
                 return problem(HttpStatus.NOT_FOUND, "Role not offered to the user");
             }
             SessionContext next = sessionOf(resolved, current);
             request.getSession().setAttribute(SessionContext.ATTRIBUTE, next);
-            // la versione dei permessi del nuovo ruolo (il filtro della versione ha scritto quella precedente)
+            // the permissions version of the new role (the version filter wrote the previous one)
             response.setHeader(AuthzController.VERSION_HEADER, permissions.version(next));
-            log.info("Cambio di ruolo: utente={} tenant={} ruolo={}", resolved.username(), resolved.tenantId(), role);
+            log.info("Role switch: user={} tenant={} role={}", resolved.username(), resolved.tenantId(), role);
             return ResponseEntity.noContent().build();
         }
 
-        /** La sessione con ruoli e permessi risolti di nuovo; nome, email del login e scadenza assoluta restano. */
+        /** The session with roles and permissions resolved again; name, login email and absolute expiry stay. */
         private static SessionContext sessionOf(AuthorizationResolver.Resolved resolved, SessionContext current) {
             return new SessionContext(resolved.username(), current.name(),
                     resolved.email() != null ? resolved.email() : current.email(), resolved.tenantId(),
@@ -223,8 +224,8 @@ public final class BffControllers {
         }
 
         /**
-         * Chiude la sessione (Spring Session cancella la chiave su Redis e fa scadere il cookie) e risponde con
-         * l'indirizzo di logout sullo IAM, verso cui la pagina naviga per chiudere anche l'SSO.
+         * Closes the session (Spring Session deletes the key on Redis and expires the cookie) and answers with
+         * the logout address on the IAM, which the page navigates to in order to close the SSO too.
          */
         @PostMapping("/logout")
         public LogoutResult logout(HttpServletRequest request) {
@@ -244,8 +245,8 @@ public final class BffControllers {
         }
 
         /**
-         * Schema User di contracts/bff.yaml; tenants e currentTenant assenti se l'applicazione non li gestisce,
-         * operationalRoles e currentRole se l'utente non ha ruoli operativi.
+         * User schema of contracts/bff.yaml; tenants and currentTenant missing if the application does not manage them,
+         * operationalRoles and currentRole if the user has no operational roles.
          */
         @JsonInclude(JsonInclude.Include.NON_EMPTY)
         public record UserView(String username, String name, String email, List<String> roles,
@@ -260,9 +261,9 @@ public final class BffControllers {
     }
 
     /**
-     * Revoca immediata delle sessioni di un utente, con l'indice per username standard di Spring Session
-     * (repository "indexed"). authz.session.revoke: solo le sessioni sul tenant dell'amministratore;
-     * authz.session.revokeglobal: tutte.
+     * Immediate revocation of a user's sessions, with Spring Session's standard index by username
+     * ("indexed" repository). authz.session.revoke: only the sessions on the administrator's tenant;
+     * authz.session.revokeglobal: all of them.
      */
     @RestController
     public static class SessionAdminController {
@@ -276,7 +277,7 @@ public final class BffControllers {
             this.sessions = sessions;
         }
 
-        /** Sessioni aperte dell'utente, con le stesse regole della revoca: tenant dell'amministratore o tutte. */
+        /** The user's open sessions, with the same rules as revocation: the administrator's tenant or all. */
         @GetMapping("/bff/admin/users/{username}/sessions")
         public ResponseEntity<?> list(@PathVariable String username, @AuthenticationPrincipal SessionContext admin) {
             if (!USERNAME.matcher(username).matches()) {

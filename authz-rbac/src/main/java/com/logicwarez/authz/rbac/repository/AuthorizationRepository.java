@@ -8,15 +8,15 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Accesso al modello RBAC con JdbcClient: una sola query in join per recuperare
- * tutte le coppie (tenant, ruolo, permesso) dell'utente, sfruttando gli indici di PK.
+ * Access to the RBAC model with JdbcClient: a single join query fetches
+ * all the user's (tenant, role, permission) triples, using the PK indexes.
  */
 @Repository
 public class AuthorizationRepository {
 
     /**
-     * @param lastTenantId tenant dell'ultima sessione, null se mai registrato
-     * @param lastRole     ruolo operativo dell'ultima sessione, null se mai registrato
+     * @param lastTenantId tenant of the last session, null if never recorded
+     * @param lastRole     operational role of the last session, null if never recorded
      */
     public record ActiveUser(UUID id, String username, String email, String lastTenantId, String lastRole) {
 
@@ -26,14 +26,14 @@ public class AuthorizationRepository {
     }
 
     /**
-     * @param tenantLabel descrizione del tenant, null se assente
-     * @param roleLabel   descrizione del ruolo, null se assente
-     * @param baseRole    ruolo di base (vale sempre) o operativo (uno alla volta)
+     * @param tenantLabel description of the tenant, null if missing
+     * @param roleLabel   description of the role, null if missing
+     * @param baseRole    base role (always applies) or operational (one at a time)
      */
     public record GrantRow(String tenantId, String tenantLabel, String roleCode, String permissionCode,
                            String roleLabel, boolean baseRole) {
 
-        /** Un ruolo di base, senza descrizione. */
+        /** A base role, without description. */
         public GrantRow(String tenantId, String tenantLabel, String roleCode, String permissionCode) {
             this(tenantId, tenantLabel, roleCode, permissionCode, null, true);
         }
@@ -100,7 +100,7 @@ public class AuthorizationRepository {
                 .list();
     }
 
-    /** Ricorda il ruolo operativo della sessione: al login successivo l'utente rientra su questo. */
+    /** Remembers the session's operational role: at the next login the user comes back to it. */
     public void updateLastRole(UUID userId, String role) {
         jdbc.sql(UPDATE_LAST_ROLE)
                 .param("userId", userId)
@@ -108,7 +108,7 @@ public class AuthorizationRepository {
                 .update();
     }
 
-    /** Ricorda il tenant della sessione: al login successivo l'utente rientra su questo. */
+    /** Remembers the session's tenant: at the next login the user comes back to it. */
     public void updateLastTenant(UUID userId, String tenant) {
         jdbc.sql(UPDATE_LAST_TENANT)
                 .param("userId", userId)

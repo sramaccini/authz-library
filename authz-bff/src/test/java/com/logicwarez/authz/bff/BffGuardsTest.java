@@ -46,9 +46,9 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Login recente prima delle azioni sensibili (authz.bff.recent-login), max_age verso lo IAM e limite di frequenza
- * delle sessioni (authz.bff.session-rate-limit), su un Redis vero. Il login passa dal LoginSuccessHandler vero con un
- * ID token costruito dal test. Senza Docker il test viene saltato.
+ * Recent login before sensitive actions (authz.bff.recent-login), max_age towards the IAM and the session rate
+ * limit (authz.bff.session-rate-limit), on a real Redis. The login goes through the real LoginSuccessHandler with an
+ * ID token built by the test. Without Docker the test is skipped.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(classes = BffGuardsTest.TestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -78,11 +78,11 @@ class BffGuardsTest {
         base = "http://localhost:" + environment.getProperty("local.server.port");
     }
 
-    // --- Login recente ---
+    // --- Recent login ---
 
     @Test
-    void azioniSensibiliSoloConUnLoginRecente() throws Exception {
-        Browser old = signIn("vecchio." + System.nanoTime(), Instant.now().minusSeconds(3600));
+    void sensitiveActionsOnlyWithARecentLogin() throws Exception {
+        Browser old = signIn("old." + System.nanoTime(), Instant.now().minusSeconds(3600));
         HttpResponse<String> denied = old.send("GET", "/api/admin/settings");
         assertThat(denied.statusCode()).isEqualTo(401);
         assertThat(denied.headers().firstValue("Content-Type")).hasValue("application/problem+json;charset=UTF-8");
@@ -90,25 +90,25 @@ class BffGuardsTest {
         assertThat(problem.path("type").asString()).isEqualTo("urn:problem:authz:recent-login-required");
         assertThat(problem.path("title").asString()).isEqualTo("Recent login required");
         assertThat(problem.path("maxAge").asInt()).isEqualTo(900);
-        assertThat(old.send("GET", "/bff/user").statusCode()).as("la sessione resta valida").isEqualTo(200);
-        assertThat(old.send("GET", "/api/items").statusCode()).as("percorso non sensibile").isEqualTo(200);
-        assertThat(old.send("GET", "/api/me/tokens").statusCode()).as("solo POST e' sensibile").isEqualTo(200);
+        assertThat(old.send("GET", "/bff/user").statusCode()).as("the session stays valid").isEqualTo(200);
+        assertThat(old.send("GET", "/api/items").statusCode()).as("non-sensitive path").isEqualTo(200);
+        assertThat(old.send("GET", "/api/me/tokens").statusCode()).as("only POST is sensitive").isEqualTo(200);
         assertThat(old.write("POST", "/api/me/tokens").statusCode()).isEqualTo(401);
 
-        Browser fresh = signIn("recente." + System.nanoTime(), Instant.now().minusSeconds(60));
+        Browser fresh = signIn("recent." + System.nanoTime(), Instant.now().minusSeconds(60));
         assertThat(fresh.send("GET", "/api/admin/settings").statusCode()).isEqualTo(200);
         assertThat(fresh.write("POST", "/api/me/tokens").statusCode()).isEqualTo(200);
 
-        Browser noClaim = signIn("senzaclaim." + System.nanoTime(), null);
+        Browser noClaim = signIn("noclaim." + System.nanoTime(), null);
         assertThat(noClaim.send("GET", "/api/admin/settings").statusCode()).as("auth_time = login").isEqualTo(200);
     }
 
     @Test
-    void maxAgeFinoAlloIamAncheConUnaSessioneAperta() throws Exception {
-        Browser browser = signIn("riautentica." + System.nanoTime(), Instant.now().minusSeconds(3600));
+    void maxAgeReachesTheIamEvenWithAnOpenSession() throws Exception {
+        Browser browser = signIn("reauth." + System.nanoTime(), Instant.now().minusSeconds(3600));
 
         HttpResponse<String> plain = browser.send("GET", "/bff/login?return=http://app.test/admin");
-        assertThat(plain.headers().firstValue("Location")).as("senza max_age: subito alla pagina")
+        assertThat(plain.headers().firstValue("Location")).as("without max_age: straight to the page")
                 .hasValue("http://app.test/admin");
 
         HttpResponse<String> login = browser.send("GET", "/bff/login?return=http://app.test/admin&max_age=0");
@@ -123,17 +123,17 @@ class BffGuardsTest {
         Browser other = new Browser();
         other.send("GET", "/bff/login");
         assertThat(other.send("GET", "/oauth2/authorization/iam").headers().firstValue("Location").orElseThrow())
-                .as("senza max_age niente parametro").doesNotContain("max_age");
+                .as("without max_age no parameter").doesNotContain("max_age");
 
         assertThat(browser.send("GET", "/bff/login?max_age=-1").statusCode()).isEqualTo(400);
         assertThat(browser.send("GET", "/bff/login?max_age=abc").statusCode()).isEqualTo(400);
     }
 
-    // --- Limite delle sessioni ---
+    // --- Session limit ---
 
     @Test
-    void oltreIlLimitePerUtente429() throws Exception {
-        Browser anna = signIn("limite." + System.nanoTime(), Instant.now());
+    void beyondThePerUserLimit429() throws Exception {
+        Browser anna = signIn("limit." + System.nanoTime(), Instant.now());
         for (int i = 0; i < 5; i++) {
             assertThat(anna.send("GET", "/api/items").statusCode()).isEqualTo(200);
         }
@@ -141,10 +141,10 @@ class BffGuardsTest {
         assertThat(limited.statusCode()).isEqualTo(429);
         assertThat(limited.headers().firstValue("Retry-After")).hasValue("60");
         assertThat(JSON.readTree(limited.body()).path("status").asInt()).isEqualTo(429);
-        assertThat(anna.send("GET", "/bff/user").statusCode()).as("/bff/** fuori dal limite").isEqualTo(200);
+        assertThat(anna.send("GET", "/bff/user").statusCode()).as("/bff/** outside the limit").isEqualTo(200);
 
         Browser same = signIn(anna.username, Instant.now());
-        assertThat(same.send("GET", "/api/items").statusCode()).as("per utente, non per sessione").isEqualTo(429);
+        assertThat(same.send("GET", "/api/items").statusCode()).as("per user, not per session").isEqualTo(429);
         Browser other = signIn("altro." + System.nanoTime(), Instant.now());
         assertThat(other.send("GET", "/api/items").statusCode()).isEqualTo(200);
     }
@@ -159,7 +159,7 @@ class BffGuardsTest {
         return browser;
     }
 
-    /** Un browser: i propri cookie, redirect non seguiti. */
+    /** A browser: its own cookies, redirects not followed. */
     private class Browser {
 
         private final Map<String, String> cookies = new LinkedHashMap<>();
@@ -237,7 +237,7 @@ class BffGuardsTest {
                 this.handler = handler;
             }
 
-            /** Il ritorno dallo IAM: LoginSuccessHandler con un ID token con o senza auth_time. */
+            /** The return from the IAM: LoginSuccessHandler with an ID token with or without auth_time. */
             @GetMapping("/test/signin")
             void signIn(@RequestParam String user, @RequestParam(required = false) Long authTime,
                         HttpServletRequest request, HttpServletResponse response) throws IOException {

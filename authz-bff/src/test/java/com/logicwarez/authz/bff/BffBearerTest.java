@@ -44,8 +44,8 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Accesso con {@code Authorization: Bearer} (authz.bff.bearer): access token dello IAM e token personali, tenant
- * dall'header X-Tenant, niente CSRF, nessuna sessione creata, mai cookie e token insieme.
+ * Access with {@code Authorization: Bearer} (authz.bff.bearer): IAM access tokens and personal tokens, tenant
+ * from the X-Tenant header, no CSRF, no session created, never cookie and token together.
  */
 @SpringBootTest(classes = BffBearerTest.TestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"authz.bff.bearer.enabled=true", "authz.bff.bearer.rate-limit.enabled=false"})
@@ -69,22 +69,22 @@ class BffBearerTest {
     }
 
     @Test
-    void tokenDelloIamConIPermessiDelTenant() throws Exception {
+    void iamTokenWithTheTenantPermissions() throws Exception {
         HttpResponse<String> r = get("/api/whoami", "Authorization", "Bearer " + TestTokens.token("anna.bianchi"));
         assertThat(r.statusCode()).isEqualTo(200);
         JsonNode body = JSON.readTree(r.body());
         assertThat(body.get("username").asString()).isEqualTo("anna.bianchi");
-        assertThat(body.get("name").asString()).isEqualTo("Nome anna.bianchi");
+        assertThat(body.get("name").asString()).isEqualTo("Name anna.bianchi");
         assertThat(body.get("tenant").asString()).isEqualTo("TENANT_A");
         assertThat(body.get("client").asString()).isEqualTo("tools");
         assertThat(body.get("permissions").toString()).isEqualTo("[\"demo.item.read\"]");
         assertThat(r.headers().firstValue("X-Permissions-Version")).isPresent();
-        assertThat(r.headers().allValues("Set-Cookie")).as("nessuna sessione").noneMatch(c -> c.startsWith("SESSION"));
-        assertThat(RESOLVED).as("risolto senza ricordare il tenant").containsExactly("token:anna.bianchi:null");
+        assertThat(r.headers().allValues("Set-Cookie")).as("no session").noneMatch(c -> c.startsWith("SESSION"));
+        assertThat(RESOLVED).as("resolved without remembering the tenant").containsExactly("token:anna.bianchi:null");
     }
 
     @Test
-    void tenantDallHeader() throws Exception {
+    void tenantFromTheHeader() throws Exception {
         String token = "Bearer " + TestTokens.token("anna.bianchi");
         HttpResponse<String> r = get("/api/whoami", "Authorization", token, "X-Tenant", "TENANT_B");
         assertThat(JSON.readTree(r.body()).get("tenant").asString()).isEqualTo("TENANT_B");
@@ -92,14 +92,14 @@ class BffBearerTest {
     }
 
     @Test
-    void scrittureSenzaCsrf() throws Exception {
+    void writesWithoutCsrf() throws Exception {
         HttpResponse<String> r = send("POST", "/api/write", "Authorization", "Bearer " + TestTokens.token("anna.bianchi"),
                 "Origin", "https://tool.invalid");
         assertThat(r.statusCode()).isEqualTo(200);
     }
 
     @Test
-    void tokenNonValidiScadutiOUtentiSconosciuti() throws Exception {
+    void invalidOrExpiredTokensOrUnknownUsers() throws Exception {
         HttpResponse<String> invalid = get("/api/whoami", "Authorization", "Bearer abc.def.ghi");
         assertThat(invalid.statusCode()).isEqualTo(401);
         assertThat(invalid.headers().firstValue("WWW-Authenticate")).hasValue("Bearer error=\"invalid_token\"");
@@ -111,19 +111,19 @@ class BffBearerTest {
     }
 
     @Test
-    void maiCookieETokenInsieme() throws Exception {
+    void neverCookieAndTokenTogether() throws Exception {
         assertThat(get("/api/whoami", "Authorization", "Bearer " + TestTokens.token("anna.bianchi"),
                 "Cookie", "SESSION=qualcosa").statusCode()).isEqualTo(400);
     }
 
     @Test
-    void fuoriDaiPercorsiIlTokenEIgnorato() throws Exception {
+    void outsideThePathsTheTokenIsIgnored() throws Exception {
         assertThat(get("/bff/user", "Authorization", "Bearer " + TestTokens.token("anna.bianchi")).statusCode())
                 .isEqualTo(401);
     }
 
     @Test
-    void tokenPersonale() throws Exception {
+    void personalToken() throws Exception {
         HttpResponse<String> r = get("/api/whoami", "Authorization", "Bearer " + PERSONAL_TOKEN);
         assertThat(r.statusCode()).isEqualTo(200);
         assertThat(JSON.readTree(r.body()).get("client").asString())
@@ -187,14 +187,14 @@ class BffBearerTest {
 
                 private Resolved resolved(String username, String tenant) {
                     if (!username.equals("anna.bianchi")) {
-                        throw new UserNotAuthorizedException("Utente sconosciuto");
+                        throw new UserNotAuthorizedException("Unknown user");
                     }
                     return switch (tenant == null ? "TENANT_A" : tenant) {
                         case "TENANT_A" -> new Resolved(username, "anna@example.org", "TENANT_A", tenants,
                                 List.of("VIEWER"), List.of("demo.item.read"));
                         case "TENANT_B" -> new Resolved(username, "anna@example.org", "TENANT_B", tenants,
                                 List.of("EDITOR"), List.of("demo.item.edit"));
-                        default -> throw new UserNotAuthorizedException("Nessun ruolo sul tenant");
+                        default -> throw new UserNotAuthorizedException("No roles on the tenant");
                     };
                 }
             };

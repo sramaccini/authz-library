@@ -9,9 +9,9 @@ import com.logicwarez.authz.session.PermissionContributor;
 import com.logicwarez.authz.session.SessionContext;
 
 /**
- * Permessi visti dalla UI: quelli della sessione piu' quelli dei {@link PermissionContributor} dell'applicazione.
- * Stessa regola per {@code /authz/capabilities}, {@code /authz/check} e l'header {@code X-Permissions-Version}, cosi'
- * la versione resta coerente con l'elenco.
+ * Permissions seen by the UI: those of the session plus those of the application's {@link PermissionContributor}s.
+ * Same rule for {@code /authz/capabilities}, {@code /authz/check} and the {@code X-Permissions-Version} header, so
+ * the version stays consistent with the list.
  */
 public class EffectivePermissions {
 
@@ -34,7 +34,7 @@ public class EffectivePermissions {
                 : SessionContext.versionOf(of(session), session.currentRole());
     }
 
-    /** Controllo di un permesso, su una risorsa se indicata; {@code effective} e' il risultato di {@link #of}. */
+    /** Check of a permission, on a resource if given; {@code effective} is the result of {@link #of}. */
     public boolean allows(SessionContext session, SortedSet<String> effective, String permission,
                           PermissionContributor.Resource resource) {
         if (resource != null) {

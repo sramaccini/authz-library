@@ -20,11 +20,11 @@ import org.springframework.security.core.context.SecurityContextHolderStrategy;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Autentica la richiesta con il {@link SessionContext} della sessione HTTP.
- * Sessione assente: la richiesta prosegue non autenticata (Spring Security risponde 401).
- * Sessione oltre la scadenza assoluta: invalidata. Session store non raggiungibile: 503.
- * Gira anche negli error dispatch (verso /error) e negli async dispatch (stream di eventi, Callable): senza, la
- * regola di autorizzazione li vedrebbe non autenticati e un 404 o una risposta asincrona diventerebbero 401.
+ * Authenticates the request with the {@link SessionContext} of the HTTP session.
+ * Missing session: the request goes on unauthenticated (Spring Security answers 401).
+ * Session past its absolute expiry: invalidated. Session store unreachable: 503.
+ * It also runs in error dispatches (to /error) and async dispatches (event streams, Callable): otherwise the
+ * authorization rule would see them as unauthenticated, and a 404 or an asynchronous response would become 401.
  */
 public class SessionContextFilter extends OncePerRequestFilter {
 
@@ -44,7 +44,7 @@ public class SessionContextFilter extends OncePerRequestFilter {
         try {
             session = current(request);
         } catch (DataAccessException e) {
-            log.error("Session store non raggiungibile: {}", e.toString());
+            log.error("Session store unreachable: {}", e.toString());
             response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
             response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
             response.getWriter().write("""

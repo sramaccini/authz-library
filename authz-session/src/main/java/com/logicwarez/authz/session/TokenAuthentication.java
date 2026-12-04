@@ -1,19 +1,19 @@
 package com.logicwarez.authz.session;
 
 /**
- * Utente autenticato da un token ({@code Authorization: Bearer}) invece che da una sessione: stesso
- * {@link SessionContext} e stesse authority, ricostruiti a ogni richiesta e mai salvati. Chi legge
- * {@link SessionAuthentication} funziona senza cambiamenti; chi deve distinguere (per esempio le operazioni concesse
- * solo dal browser) controlla questo tipo.
+ * User authenticated by a token ({@code Authorization: Bearer}) instead of a session: same
+ * {@link SessionContext} and same authorities, rebuilt on every request and never stored. Code that reads
+ * {@link SessionAuthentication} works unchanged; code that must tell them apart (for example operations allowed
+ * only from the browser) checks this type.
  */
 public class TokenAuthentication extends SessionAuthentication {
 
-    /** Token di accesso personale invece di un token dello IAM. */
+    /** Personal access token instead of an IAM token. */
     public static final String PERSONAL_ACCESS_TOKEN = "personal-access-token";
 
     private final String client;
 
-    /** @param client client che ha ottenuto il token ({@code azp}) o {@link #PERSONAL_ACCESS_TOKEN} */
+    /** @param client the client that obtained the token ({@code azp}) or {@link #PERSONAL_ACCESS_TOKEN} */
     public TokenAuthentication(SessionContext session, String client) {
         super(session);
         this.client = client;

@@ -17,7 +17,7 @@ import com.nimbusds.jwt.SignedJWT;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
-/** Access token firmati con una chiave dei test, al posto di quelli dello IAM. */
+/** Access tokens signed with a test key, instead of the IAM's. */
 final class TestTokens {
 
     private static final RSAKey KEY;
@@ -46,7 +46,7 @@ final class TestTokens {
             SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID("test").build(),
                     new JWTClaimsSet.Builder()
                             .claim("preferred_username", username)
-                            .claim("name", "Nome " + username)
+                            .claim("name", "Name " + username)
                             .claim("azp", "tools")
                             .issueTime(Date.from(expiresAt.minusSeconds(300)))
                             .expirationTime(Date.from(expiresAt))
@@ -65,7 +65,7 @@ final class TestTokens {
     static final String ISSUER = "https://iam.test/realms/test";
     static final String CLIENT = "bff-gateway";
 
-    /** Decoder dei logout token con la chiave dei test e la validazione vera del BFF. */
+    /** Logout token decoder with the test key and the BFF's real validation. */
     static JwtDecoder logoutDecoder() {
         try {
             NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(KEY.toRSAPublicKey()).validateType(false).build();
@@ -76,7 +76,7 @@ final class TestTokens {
         }
     }
 
-    /** Logout token di OIDC Back-Channel Logout; sub o sid possono essere null. */
+    /** OIDC Back-Channel Logout token; sub or sid may be null. */
     static JWTClaimsSet.Builder logoutClaims(String sub, String sid) {
         Instant now = Instant.now();
         JWTClaimsSet.Builder claims = new JWTClaimsSet.Builder()
@@ -103,7 +103,7 @@ final class TestTokens {
         }
     }
 
-    /** Firmato con un'altra chiave: la firma non e' valida. */
+    /** Signed with another key: the signature is not valid. */
     static String signWithOtherKey(JWTClaimsSet claims) {
         try {
             SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID("test").build(), claims);

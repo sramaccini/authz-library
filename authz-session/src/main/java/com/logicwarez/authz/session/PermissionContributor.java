@@ -5,34 +5,34 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Punto di estensione per i permessi che l'RBAC per tenant non conosce, per esempio quelli che dipendono da un
- * progetto. Uno o piu' bean dell'applicazione; senza, {@code /authz/capabilities} e {@code /authz/check} usano solo i
- * permessi della sessione.
+ * Extension point for permissions the per-tenant RBAC does not know about, for example those that depend on a
+ * project. One or more beans of the application; without any, {@code /authz/capabilities} and {@code /authz/check}
+ * use only the session's permissions.
  * <ul>
- *   <li>{@link #permissions} si aggiunge ai permessi della sessione in {@code /authz/capabilities} e nella versione
- *       dei permessi ({@code X-Permissions-Version}), che e' calcolata a ogni risposta autenticata: deve essere
- *       veloce (in memoria o con una cache dell'applicazione).</li>
- *   <li>{@link #check} decide i controlli di {@code /authz/check} che hanno una risorsa; il primo contributor che
- *       risponde decide, altrimenti vale il permesso della sessione.</li>
+ *   <li>{@link #permissions} is added to the session's permissions in {@code /authz/capabilities} and in the
+ *       permissions version ({@code X-Permissions-Version}), which is computed on every authenticated response: it
+ *       must be fast (in memory or with an application cache).</li>
+ *   <li>{@link #check} decides the {@code /authz/check} checks that have a resource; the first contributor that
+ *       answers decides, otherwise the session's permission applies.</li>
  * </ul>
- * Riguarda il contratto con la UI: le API dell'applicazione fanno comunque i propri controlli.
+ * It concerns the contract with the UI: the application's APIs still do their own checks.
  */
 public interface PermissionContributor {
 
-    /** Permessi in piu' dell'utente, indipendenti da una risorsa. */
+    /** The user's additional permissions, independent of any resource. */
     default Collection<String> permissions(SessionContext session) {
         return List.of();
     }
 
     /**
-     * @param resource risorsa del controllo, mai null
-     * @return la decisione, vuoto se il contributor non riguarda questa risorsa o questo permesso
+     * @param resource the resource of the check, never null
+     * @return the decision, empty if the contributor is not concerned with this resource or this permission
      */
     default Optional<Boolean> check(SessionContext session, String permission, Resource resource) {
         return Optional.empty();
     }
 
-    /** Risorsa di un controllo ({@code ResourceRef} del contratto authz.yaml di Quadrava). */
+    /** Resource of a check ({@code ResourceRef} of Quadrava's authz.yaml contract). */
     record Resource(String type, String id) {
     }
 }

@@ -33,21 +33,21 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Accesso con {@code Authorization: Bearer} sui percorsi di {@code authz.bff.bearer.paths}, per chi non tiene una
- * sessione (strumenti, integrazioni, service account). Il token dice solo chi e' l'utente: ruoli e permessi sono
- * risolti come per una sessione ({@link AuthorizationResolver#resolveForToken}), sul tenant dell'header
- * {@code X-Tenant} o sull'ultimo usato, e messi in un {@link TokenAuthentication} che non viene mai salvato.
+ * Access with {@code Authorization: Bearer} on the {@code authz.bff.bearer.paths}, for clients that do not keep a
+ * session (tools, integrations, service accounts). The token only says who the user is: roles and permissions are
+ * resolved as for a session ({@link AuthorizationResolver#resolveForToken}), on the tenant of the
+ * {@code X-Tenant} header or the last used, and put in a {@link TokenAuthentication} that is never stored.
  * <ul>
- *   <li>Token: access token dello IAM (JWT verificato con l'emittente, client in {@code allowed-clients}) o token di
- *       accesso personale ({@code pat_...}, con un {@link PersonalAccessTokenVerifier}).</li>
- *   <li>Niente CSRF ne' controllo Origin: il token non viaggia da solo come un cookie. Per lo stesso motivo una
- *       richiesta con sia il cookie di sessione sia il token e' rifiutata (400).</li>
- *   <li>Limite di frequenza per utente su Redis (fail-open).</li>
+ *   <li>Token: IAM access token (JWT verified with the issuer, client in {@code allowed-clients}) or personal
+ *       access token ({@code pat_...}, with a {@link PersonalAccessTokenVerifier}).</li>
+ *   <li>No CSRF and no Origin check: the token does not travel by itself like a cookie. For the same reason a
+ *       request with both the session cookie and the token is rejected (400).</li>
+ *   <li>Per-user rate limit on Redis (fail-open).</li>
  * </ul>
  */
 final class BearerTokenFilter extends OncePerRequestFilter {
 
-    /** Attributo della richiesta autenticata con un token: CSRF e controllo Origin non si applicano. */
+    /** Attribute of a request authenticated with a token: CSRF and the Origin check do not apply. */
     static final String ATTRIBUTE = BearerTokenFilter.class.getName();
 
     private static final Logger log = LoggerFactory.getLogger(BearerTokenFilter.class);
@@ -76,7 +76,7 @@ final class BearerTokenFilter extends OncePerRequestFilter {
         this.resolver = resolver;
         BffProperties.RateLimit limit = properties.bearer().rateLimit();
         this.rateCounter = limit.enabled() ? new SessionGuards.RateCounter(redis, limit.redisKeyPrefix(),
-                limit.maxRequests(), limit.window(), "richieste con token") : null;
+                limit.maxRequests(), limit.window(), "token requests") : null;
         this.clock = clock;
     }
 
@@ -130,7 +130,7 @@ final class BearerTokenFilter extends OncePerRequestFilter {
         SecurityContext context = contextHolder.createEmptyContext();
         context.setAuthentication(new TokenAuthentication(session, identity.client()));
         contextHolder.setContext(context);
-        // Per gli async dispatch (stream di eventi) e il dispatch verso /error, dove questo filtro non gira
+        // For async dispatches (event streams) and the dispatch to /error, where this filter does not run
         repository.saveContext(context, request, response);
         request.setAttribute(ATTRIBUTE, Boolean.TRUE);
         chain.doFilter(request, response);
@@ -154,7 +154,7 @@ final class BearerTokenFilter extends OncePerRequestFilter {
                     : new Identity(username, jwt.getClaimAsString(oidc.nameClaim()), jwt.getClaimAsString("azp"),
                             jwt.getExpiresAt());
         } catch (JwtException e) {
-            log.debug("Token rifiutato: {}", e.getMessage());
+            log.debug("Token rejected: {}", e.getMessage());
             return null;
         }
     }

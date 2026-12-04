@@ -13,9 +13,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code GET /api/v1/directory/users?q=&limit=}: utenti attivi del tenant della sessione, per i selettori
- * dell'interfaccia. Esposto solo con {@code authz.rbac.directory.permission}, il permesso dell'applicazione che serve
- * per leggerlo.
+ * {@code GET /api/v1/directory/users?q=&limit=}: active users of the session's tenant, for the UI selectors.
+ * Exposed only with {@code authz.rbac.directory.permission}, the application permission needed
+ * to read it.
  */
 @RestController
 public class DirectoryController {

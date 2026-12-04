@@ -31,11 +31,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * OIDC Back-Channel Logout 1.0 ({@code authz.bff.backchannel-logout.enabled}): lo IAM chiama
- * {@code POST /bff/backchannel-logout} con un logout token quando una sua sessione finisce (logout da un'altra
- * applicazione, "esci dagli altri dispositivi" al cambio della password, sessione chiusa da un amministratore dello
- * IAM) e il BFF chiude le sessioni collegate: quelle con lo stesso {@code sid}, o tutte quelle del {@code sub} se il
- * token non ha {@code sid}. Al login il BFF ricorda su Redis a quale utente appartengono {@code sid} e {@code sub}.
+ * OIDC Back-Channel Logout 1.0 ({@code authz.bff.backchannel-logout.enabled}): the IAM calls
+ * {@code POST /bff/backchannel-logout} with a logout token when one of its sessions ends (logout from another
+ * application, "sign out of other devices" on a password change, session closed by an IAM administrator) and the
+ * BFF closes the linked sessions: those with the same {@code sid}, or all those of the {@code sub} if the
+ * token has no {@code sid}. At login the BFF records on Redis which user {@code sid} and {@code sub} belong to.
  */
 public final class BackChannelLogout {
 
@@ -46,8 +46,8 @@ public final class BackChannelLogout {
     }
 
     /**
-     * Validazione del logout token oltre alla firma: emittente, destinatario (il client del BFF), scadenza, evento
-     * di back-channel logout, {@code iat} e {@code jti} presenti, {@code sub} o {@code sid}, nessun {@code nonce}.
+     * Validation of the logout token beyond the signature: issuer, audience (the BFF's client), expiry, back-channel
+     * logout event, {@code iat} and {@code jti} present, {@code sub} or {@code sid}, no {@code nonce}.
      */
     public static OAuth2TokenValidator<Jwt> validator(String issuer, String clientId) {
         JwtTypeValidator type = new JwtTypeValidator("JWT", "logout+jwt");
@@ -72,7 +72,7 @@ public final class BackChannelLogout {
                 claims);
     }
 
-    /** Da {@code sid} e {@code sub} dello IAM all'utente delle sessioni, su Redis fino alla scadenza assoluta. */
+    /** From the IAM's {@code sid} and {@code sub} to the user of the sessions, on Redis until the absolute expiry. */
     public static class SessionIndex {
 
         private static final Duration REPLAY_WINDOW = Duration.ofMinutes(10);
@@ -101,7 +101,7 @@ public final class BackChannelLogout {
             return username != null || sub == null ? username : redis.opsForValue().get(prefix + "sub:" + sub);
         }
 
-        /** Vero la prima volta che si vede il jti: un logout token non si usa due volte. */
+        /** True the first time the jti is seen: a logout token is not used twice. */
         boolean firstUse(String jti) {
             return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(prefix + "jti:" + jti, "1", REPLAY_WINDOW));
         }
@@ -136,7 +136,7 @@ public final class BackChannelLogout {
             try {
                 token = decoder.decode(logoutToken);
             } catch (JwtException e) {
-                log.info("Logout token rifiutato: {}", e.getMessage());
+                log.info("Logout token rejected: {}", e.getMessage());
                 return error(HttpStatus.BAD_REQUEST, "Invalid logout token");
             }
             String sid = token.getClaimAsString("sid");
@@ -158,15 +158,15 @@ public final class BackChannelLogout {
                         }
                     }
                 }
-                log.info("Back-channel logout: utente={} sid={} sessioni chiuse={}", username, sid, ended);
+                log.info("Back-channel logout: user={} sid={} sessions closed={}", username, sid, ended);
             } catch (DataAccessException e) {
-                log.error("Back-channel logout non eseguito: {}", e.toString());
+                log.error("Back-channel logout not performed: {}", e.toString());
                 return error(HttpStatus.SERVICE_UNAVAILABLE, "Session store unavailable");
             }
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).build();
         }
 
-        /** Risposta di errore di OIDC Back-Channel Logout (formato degli errori OAuth 2.0). */
+        /** Error response of OIDC Back-Channel Logout (OAuth 2.0 error format). */
         private static ResponseEntity<?> error(HttpStatus status, String description) {
             Map<String, String> body = new LinkedHashMap<>();
             body.put("error", "invalid_request");

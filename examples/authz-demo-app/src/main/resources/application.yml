@@ -1,20 +1,20 @@
 server:
   port: 8080
   shutdown: graceful
-  # Dietro un proxy fidato (per esempio l'immagine runtime di Quadrava con QUADRAVA_BFF_URL): X-Forwarded-Host e
-  # X-Forwarded-Proto danno l'indirizzo pubblico al callback del login e alla verifica della pagina di ritorno.
-  # Senza proxy davanti, o con un proxy non fidato, toglierlo: i client potrebbero falsificare quegli header.
+  # Behind a trusted proxy (for example Quadrava's runtime image with QUADRAVA_BFF_URL): X-Forwarded-Host and
+  # X-Forwarded-Proto give the public address to the login callback and to the return page check.
+  # Without a proxy in front, or with an untrusted proxy, remove it: clients could forge those headers.
   forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:framework}
   servlet:
     session:
-      # Timeout di inattivita' (scorrevole); la durata massima assoluta e' authz.bff.session.absolute-timeout
+      # Inactivity timeout (sliding); the absolute maximum lifetime is authz.bff.session.absolute-timeout
       timeout: 30m
       cookie:
         name: SESSION_ID
         http-only: true
         secure: true
-        # Lax e non Strict: lo stesso cookie deve arrivare al ritorno dallo IAM, che e' una navigazione cross-site.
-        # Le scritture restano protette dal controllo Origin del BFF.
+        # Lax, not Strict: the same cookie must arrive on the return from the IAM, which is a cross-site navigation.
+        # Writes stay protected by the BFF's Origin check.
         same-site: lax
 
 spring:
@@ -22,7 +22,7 @@ spring:
     name: authz-demo-app
   mvc:
     async:
-      # Stream di eventi (text/event-stream, data source "live" di Quadrava): nessun limite di durata
+      # Event streams (text/event-stream, Quadrava's "live" data source): no duration limit
       request-timeout: -1
   datasource:
     url: ${AUTH_DB_URL:jdbc:postgresql://localhost:5432/auth_db}
@@ -35,14 +35,14 @@ spring:
       password: ${REDIS_PASSWORD:}
       timeout: 500ms
   session:
-    # Boot 4: spring.session.data.redis.* (le vecchie spring.session.redis.* sono ignorate)
+    # Boot 4: spring.session.data.redis.* (the old spring.session.redis.* are ignored)
     data:
       redis:
         namespace: "authz"
-        # indexed: indice per username, usato dalla revoca delle sessioni (FindByIndexNameSessionRepository)
+        # indexed: index by username, used by session revocation (FindByIndexNameSessionRepository)
         repository-type: indexed
   flyway:
-    enabled: false # nessuna migrazione dell'applicazione demo; lo schema RBAC lo applica authz-rbac
+    enabled: false # no migrations of the demo application; the RBAC schema is applied by authz-rbac
   security:
     oauth2:
       client:
@@ -69,7 +69,7 @@ authz:
         - ${FRONTEND_URL:http://localhost:4200}
     session:
       absolute-timeout: 10h
-    # Keycloak chiude le sessioni del BFF quando chiude le sue (logout altrove, "esci dagli altri dispositivi")
+    # Keycloak closes the BFF sessions when it closes its own (logout elsewhere, "sign out of other devices")
     backchannel-logout:
       enabled: true
 

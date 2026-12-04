@@ -7,13 +7,13 @@ import java.util.Optional;
 import com.logicwarez.authz.rbac.RbacJdbc;
 
 /**
- * Utenti di un tenant in sola lettura, per selettori, menzioni e notifiche: utenti attivi con almeno un ruolo sul
- * tenant, senza ruoli ne' altri tenant. Il tenant lo sceglie il chiamante (di solito quello della sessione, oppure
- * quello di un job senza sessione); l'endpoint {@code GET /api/v1/directory/users} usa sempre quello della sessione.
+ * Read-only users of a tenant, for selectors, mentions and notifications: active users with at least one role on
+ * the tenant, without roles or other tenants. The caller picks the tenant (usually the session's, or that of a job
+ * without a session); the {@code GET /api/v1/directory/users} endpoint always uses the session's.
  */
 public class TenantDirectory {
 
-    /** Righe al massimo per ricerca. */
+    /** Maximum rows per search. */
     public static final int MAX_LIMIT = 200;
 
     private static final String USERS = """
@@ -29,7 +29,7 @@ public class TenantDirectory {
         this.jdbc = jdbc;
     }
 
-    /** Utenti il cui username o email contiene il testo (tutti con un testo vuoto), per username, al massimo limit. */
+    /** Users whose username or email contains the text (all with an empty text), by username, at most limit. */
     public List<DirectoryUser> search(String tenant, String text, int limit) {
         String needle = text == null ? "" : text.strip().toLowerCase(Locale.ROOT);
         String pattern = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
@@ -46,7 +46,7 @@ public class TenantDirectory {
                 .list();
     }
 
-    /** L'utente, se attivo e con almeno un ruolo sul tenant. */
+    /** The user, if active and with at least one role on the tenant. */
     public Optional<DirectoryUser> find(String tenant, String username) {
         return jdbc.sql(USERS + "   AND u.username = :username\n")
                 .param("tenant", tenant)

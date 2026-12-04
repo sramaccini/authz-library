@@ -18,8 +18,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Limite di richieste per utente dell'accesso con token, contato su un Redis vero: oltre il massimo nella finestra
- * risponde 429 con Retry-After, per lo stesso utente qualunque sia il token. Senza Docker il test viene saltato.
+ * Per-user request limit of token access, counted on a real Redis: beyond the maximum in the window it
+ * answers 429 with Retry-After, for the same user whatever the token. Without Docker the test is skipped.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(classes = BffBearerTest.TestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -36,7 +36,7 @@ class BffBearerRateLimitTest {
     Environment environment;
 
     @Test
-    void oltreIlLimiteRisponde429() throws Exception {
+    void beyondTheLimitAnswers429() throws Exception {
         HttpClient http = HttpClient.newHttpClient();
         URI uri = URI.create("http://localhost:" + environment.getProperty("local.server.port") + "/api/whoami");
         for (int i = 0; i < 3; i++) {

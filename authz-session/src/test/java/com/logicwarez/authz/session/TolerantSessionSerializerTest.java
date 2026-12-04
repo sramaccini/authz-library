@@ -16,7 +16,7 @@ class TolerantSessionSerializerTest {
             List.of("VIEWER"), List.of("demo.item.read"), Instant.EPOCH, Instant.EPOCH.plusSeconds(3600));
 
     @Test
-    void contestoDellaSessioneAndataERitorno() {
+    void sessionContextRoundTrip() {
         TolerantSessionSerializer serializer = new TolerantSessionSerializer(getClass().getClassLoader());
         assertThat(serializer.deserialize(serializer.serialize(CONTEXT))).isEqualTo(CONTEXT);
     }
@@ -24,7 +24,7 @@ class TolerantSessionSerializerTest {
     @Test
     void attributoDiUnaClasseCheNonCeVale_null() throws Exception {
         byte[] bytes = new TolerantSessionSerializer(getClass().getClassLoader()).serialize(CONTEXT);
-        // Class loader che non vede le classi della libreria: come una sessione scritta prima di un rename
+        // Class loader that does not see the library's classes: like a session written before a rename
         try (URLClassLoader withoutLibrary = new URLClassLoader(new URL[0], null)) {
             assertThat(new TolerantSessionSerializer(withoutLibrary).deserialize(bytes)).isNull();
         }

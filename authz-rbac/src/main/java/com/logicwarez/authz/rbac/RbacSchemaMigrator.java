@@ -7,8 +7,8 @@ import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.springframework.beans.factory.InitializingBean;
 
 /**
- * Applica le migrazioni RBAC all'avvio con un'istanza Flyway privata. Non e' un bean di tipo Flyway:
- * altrimenti la configurazione automatica di Spring Boot disattiverebbe il Flyway dell'applicazione.
+ * Applies the RBAC migrations at startup with a private Flyway instance. It is not a bean of type Flyway:
+ * otherwise Spring Boot's auto-configuration would turn off the application's Flyway.
  */
 public class RbacSchemaMigrator implements InitializingBean {
 
@@ -32,11 +32,11 @@ public class RbacSchemaMigrator implements InitializingBean {
                 .locations(properties.locations().toArray(String[]::new))
                 .table(properties.table())
                 .outOfOrder(properties.outOfOrder())
-                // Schema gia' usato dall'applicazione: si parte da zero senza rifiutare uno schema non vuoto
+                // Schema already used by the application: start from scratch without rejecting a non-empty schema
                 .baselineOnMigrate(true)
                 .baselineVersion("0");
         if (schema != null) {
-            // Schema creato se manca; history e tabelle in quello schema (search_path delle migrazioni)
+            // Schema created if missing; history and tables in that schema (search_path of the migrations)
             flyway.schemas(schema).defaultSchema(schema);
         }
         flyway.load().migrate();

@@ -44,9 +44,9 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Il BFF con le sessioni su un Redis vero, configurato come l'applicazione di esempio (repository indicizzato):
- * sessione salvata e riletta, revoca delle sessioni di un utente, sessione scritta da un'altra versione delle classi.
- * Senza Docker il test viene saltato.
+ * The BFF with sessions on a real Redis, configured like the example application (indexed repository):
+ * session saved and read back, revocation of a user's sessions, session written by another version of the classes.
+ * Without Docker the test is skipped.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(classes = BffRedisTest.TestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -80,7 +80,7 @@ class BffRedisTest {
     }
 
     @Test
-    void sessioneSalvataERilettaDaRedis() throws Exception {
+    void sessionSavedAndReadBackFromRedis() throws Exception {
         Browser anna = signIn("anna.bianchi", "demo.item.read");
 
         HttpResponse<String> user = anna.send("GET", "/bff/user");
@@ -91,7 +91,7 @@ class BffRedisTest {
     }
 
     @Test
-    void revocaDiTutteLeSessioniDiUnUtente() throws Exception {
+    void revocationOfAllSessionsOfAUser() throws Exception {
         Browser office = signIn("mario.rossi", "demo.item.read");
         Browser home = signIn("mario.rossi", "demo.item.read");
         Browser admin = signIn("admin.globale", "authz.session.revokeglobal");
@@ -107,10 +107,10 @@ class BffRedisTest {
     }
 
     @Test
-    void sessioneDiUnAltraVersioneContaComeAssente() throws Exception {
+    void sessionFromAnotherVersionCountsAsMissing() throws Exception {
         Browser anna = signIn("anna.bianchi", "demo.item.read");
 
-        // Come una sessione scritta prima di un rename del package: l'attributo nomina una classe che non c'e' piu'
+        // Like a session written before a package rename: the attribute names a class that no longer exists
         byte[] key = (NAMESPACE + ":sessions:" + anna.sessionId()).getBytes(StandardCharsets.UTF_8);
         byte[] current = ("sessionAttr:" + SessionContext.ATTRIBUTE).getBytes(StandardCharsets.UTF_8);
         byte[] old = "sessionAttr:it.logicware.authz.session.SessionContext".getBytes(StandardCharsets.UTF_8);
@@ -138,13 +138,13 @@ class BffRedisTest {
     }
 
     private static byte[] renameClass(byte[] serialized, String from, String to) {
-        // Stessa lunghezza: il nome nello stream e' preceduto dalla sua lunghezza
+        // Same length: the name in the stream is preceded by its length
         assertThat(to).hasSameSizeAs(from);
         String text = new String(serialized, StandardCharsets.ISO_8859_1);
         return text.replace(from, to).getBytes(StandardCharsets.ISO_8859_1);
     }
 
-    /** Un browser: i propri cookie, redirect non seguiti. */
+    /** A browser: its own cookies, redirects not followed. */
     private class Browser {
 
         private final HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
@@ -186,7 +186,7 @@ class BffRedisTest {
         }
     }
 
-    /** BFF con le sessioni di Spring Session Data Redis (autoconfigurazione) e un ingresso di test al posto dello IAM. */
+    /** BFF with Spring Session Data Redis sessions (auto-configuration) and a test entry instead of the IAM. */
     @SpringBootConfiguration
     @EnableAutoConfiguration
     @Import(TestApp.SignIn.class)
@@ -195,7 +195,7 @@ class BffRedisTest {
         @Bean
         AuthorizationResolver resolver() {
             return (username, tenant) -> {
-                throw new UnsupportedOperationException("login solo da /test/signin");
+                throw new UnsupportedOperationException("login only through /test/signin");
             };
         }
 
@@ -212,7 +212,7 @@ class BffRedisTest {
         @RestController
         static class SignIn {
 
-            /** Quello che fa LoginSuccessHandler dopo lo IAM, compreso l'indice per la revoca. */
+            /** What LoginSuccessHandler does after the IAM, including the index for revocation. */
             @GetMapping("/test/signin")
             ResponseEntity<Void> signIn(@RequestParam String user, @RequestParam String permission,
                                         HttpServletRequest request) {

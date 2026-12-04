@@ -39,9 +39,9 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Ruoli operativi (contracts/bff.yaml 0.6.0 di Quadrava, ADR-28) provati via HTTP come li prova il kit
- * {@code npm run conformance:bff}: il ruolo della sessione, {@code POST /bff/role}, i permessi di {@code /authz} per
- * il ruolo attivo e l'header {@code X-Active-Role} verso l'applicazione.
+ * Operational roles (Quadrava's contracts/bff.yaml 0.6.0, ADR-28) tested over HTTP as the
+ * {@code npm run conformance:bff} kit tests them: the session's role, {@code POST /bff/role}, the {@code /authz}
+ * permissions for the active role and the {@code X-Active-Role} header towards the application.
  */
 @SpringBootTest(classes = BffRolesTest.TestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestPropertySource(locations = "classpath:bff-test.properties")
@@ -62,36 +62,36 @@ class BffRolesTest {
     }
 
     @Test
-    void utenteConIRuoliOperativiEQuelloAttivo() throws Exception {
+    void userWithOperationalRolesAndTheActiveOne() throws Exception {
         signIn("anna.bianchi");
         JsonNode user = json(send("GET", "/bff/user", null));
         assertThat(user.get("currentRole").asString()).isEqualTo("APPROVER");
         assertThat(user.get("operationalRoles").toString())
-                .isEqualTo("[{\"id\":\"APPROVER\",\"label\":\"Approvatore\"},{\"id\":\"CLERK\",\"label\":\"Addetto\"}]");
+                .isEqualTo("[{\"id\":\"APPROVER\",\"label\":\"Approver\"},{\"id\":\"CLERK\",\"label\":\"Clerk\"}]");
         assertThat(user.get("roles").toString()).isEqualTo("[\"APPROVER\",\"CLERK\",\"USER\"]");
         assertThat(json(send("GET", "/authz/capabilities?app=demo", null)).get("permissions").toString())
                 .isEqualTo("[\"orders.order.approve\",\"profile.profile.read\"]");
     }
 
     @Test
-    void elencoDeiRuoliConQuelliDiBase() throws Exception {
+    void roleListWithTheBaseRoles() throws Exception {
         signIn("anna.bianchi");
         assertThat(send("GET", "/authz/roles?app=demo", null).body()).isEqualTo("[{\"id\":\"USER\",\"label\":"
-                + "\"Utente\",\"base\":true},{\"id\":\"APPROVER\",\"label\":\"Approvatore\",\"base\":false},"
-                + "{\"id\":\"CLERK\",\"label\":\"Addetto\",\"base\":false}]");
+                + "\"User\",\"base\":true},{\"id\":\"APPROVER\",\"label\":\"Approver\",\"base\":false},"
+                + "{\"id\":\"CLERK\",\"label\":\"Clerk\",\"base\":false}]");
         HttpResponse<String> noApp = send("GET", "/authz/roles", null);
         assertThat(noApp.statusCode()).isEqualTo(400);
         assertThat(noApp.headers().firstValue("Content-Type")).hasValueSatisfying(
                 c -> assertThat(c).startsWith("application/problem+json"));
 
         write("POST", "/bff/tenant", "{\"tenant\":\"TENANT_B\"}");
-        assertThat(send("GET", "/authz/roles?app=demo", null).body()).as("senza etichette valgono i codici")
+        assertThat(send("GET", "/authz/roles?app=demo", null).body()).as("without labels the codes apply")
                 .isEqualTo("[{\"id\":\"USER\",\"label\":\"USER\",\"base\":true},"
-                        + "{\"id\":\"CLERK\",\"label\":\"Addetto\",\"base\":false}]");
+                        + "{\"id\":\"CLERK\",\"label\":\"Clerk\",\"base\":false}]");
     }
 
     @Test
-    void elencoDeiRuoliSenzaRuoliOperativi() throws Exception {
+    void roleListWithoutOperationalRoles() throws Exception {
         signIn("carla.verdi");
         HttpResponse<String> r = send("GET", "/authz/roles?app=demo", null);
         assertThat(r.statusCode()).isEqualTo(404);
@@ -99,7 +99,7 @@ class BffRolesTest {
     }
 
     @Test
-    void cambioDiRuolo() throws Exception {
+    void roleSwitch() throws Exception {
         signIn("anna.bianchi");
         HttpResponse<String> before = send("GET", "/authz/capabilities?app=demo", null);
 
@@ -113,16 +113,16 @@ class BffRolesTest {
         assertThat(r.headers().allValues("X-Permissions-Version")).containsExactly(version);
         JsonNode user = json(send("GET", "/bff/user", null));
         assertThat(user.get("currentRole").asString()).isEqualTo("CLERK");
-        assertThat(user.get("currentTenant").asString()).as("il tenant resta").isEqualTo("TENANT_A");
+        assertThat(user.get("currentTenant").asString()).as("the tenant stays").isEqualTo("TENANT_A");
     }
 
     @Test
-    void cambioDiRuoloRifiutato() throws Exception {
+    void roleSwitchRejected() throws Exception {
         signIn("anna.bianchi");
         assertThat(send("GET", "/bff/role", null).statusCode()).isGreaterThanOrEqualTo(400);
         assertThat(send("POST", "/bff/role", "{\"role\":\"CLERK\"}").statusCode()).isEqualTo(403);
         HttpResponse<String> base = write("POST", "/bff/role", "{\"role\":\"USER\"}");
-        assertThat(base.statusCode()).as("un ruolo di base non si sceglie").isEqualTo(404);
+        assertThat(base.statusCode()).as("a base role cannot be chosen").isEqualTo(404);
         assertThat(json(base).get("status").asInt()).isEqualTo(404);
         assertThat(write("POST", "/bff/role", "{\"role\":\"ADMIN\"}").statusCode()).isEqualTo(404);
         assertThat(write("POST", "/bff/role", "{\"role\":7}").statusCode()).isEqualTo(400);
@@ -133,7 +133,7 @@ class BffRolesTest {
     }
 
     @Test
-    void ilRuoloMandatoDallaPaginaNonCambiaIPermessi() throws Exception {
+    void theRoleSentByThePageDoesNotChangeThePermissions() throws Exception {
         signIn("anna.bianchi");
         String own = json(send("GET", "/authz/capabilities?app=demo", null)).toString();
         assertThat(json(send("GET", "/authz/capabilities?app=demo&role=CLERK", null, "X-Active-Role", "CLERK"))
@@ -145,7 +145,7 @@ class BffRolesTest {
     }
 
     @Test
-    void xActiveRoleEQuelloDellaSessioneMaiQuelloDellaPagina() throws Exception {
+    void xActiveRoleIsTheSessionsNeverThePages() throws Exception {
         signIn("anna.bianchi");
         assertThat(send("GET", "/api/role", null, "X-Active-Role", "CLERK").body()).isEqualTo("APPROVER|APPROVER|1");
         write("POST", "/bff/role", "{\"role\":\"CLERK\"}");
@@ -153,7 +153,7 @@ class BffRolesTest {
     }
 
     @Test
-    void cambioDiTenantTieneIlRuoloSeLUtenteLoHa() throws Exception {
+    void tenantSwitchKeepsTheRoleIfTheUserHasIt() throws Exception {
         signIn("anna.bianchi");
         write("POST", "/bff/role", "{\"role\":\"CLERK\"}");
         assertThat(write("POST", "/bff/tenant", "{\"tenant\":\"TENANT_B\"}").statusCode()).isEqualTo(204);
@@ -163,7 +163,7 @@ class BffRolesTest {
     }
 
     @Test
-    void senzaRuoliOperativiNienteCampiNeHeader() throws Exception {
+    void withoutOperationalRolesNoFieldsOrHeader() throws Exception {
         signIn("carla.verdi");
         JsonNode user = json(send("GET", "/bff/user", null));
         assertThat(user.has("operationalRoles")).isFalse();
@@ -172,13 +172,13 @@ class BffRolesTest {
         assertThat(send("GET", "/api/role", null, "X-Active-Role", "ADMIN").body()).isEqualTo("-|-|0");
     }
 
-    // --- Supporto ---
+    // --- Support ---
 
     private void signIn(String user) throws Exception {
         assertThat(send("GET", "/test/signin?user=" + user, null).statusCode()).isEqualTo(204);
     }
 
-    /** Scrittura come la fa la pagina: cookie XSRF-TOKEN rimandato nell'header X-XSRF-TOKEN. */
+    /** A write as the page does it: XSRF-TOKEN cookie sent back in the X-XSRF-TOKEN header. */
     private HttpResponse<String> write(String method, String path, String body, String... headers) throws Exception {
         if (!cookies.containsKey("XSRF-TOKEN")) {
             send("GET", "/bff/user", null);
@@ -226,8 +226,8 @@ class BffRolesTest {
     }
 
     /**
-     * Applicazione minima: BFF con sessioni in memoria e un resolver finto. anna.bianchi ha un ruolo di base e due
-     * operativi su TENANT_A, e CLERK anche su TENANT_B; carla.verdi solo il ruolo di base.
+     * Minimal application: BFF with in-memory sessions and a fake resolver. anna.bianchi has one base role and two
+     * operational ones on TENANT_A, and CLERK also on TENANT_B; carla.verdi only the base role.
      */
     @SpringBootConfiguration
     @EnableAutoConfiguration
@@ -239,7 +239,7 @@ class BffRolesTest {
                 "USER", List.of("profile.profile.read"),
                 "CLERK", List.of("orders.order.create"),
                 "APPROVER", List.of("orders.order.approve"));
-        private static final Map<String, String> LABELS = Map.of("CLERK", "Addetto", "APPROVER", "Approvatore");
+        private static final Map<String, String> LABELS = Map.of("CLERK", "Clerk", "APPROVER", "Approver");
 
         @Bean
         MapSessionRepository sessionRepository() {
@@ -260,7 +260,7 @@ class BffRolesTest {
                 public Resolved resolve(String username, String tenant, String preferredRole) {
                     String t = tenant == null ? "TENANT_A" : tenant;
                     if (!t.equals("TENANT_A") && !t.equals("TENANT_B")) {
-                        throw new UserNotAuthorizedException("Nessun ruolo sul tenant");
+                        throw new UserNotAuthorizedException("No roles on the tenant");
                     }
                     List<String> operational = username.equals("carla.verdi") ? List.of()
                             : t.equals("TENANT_A") ? List.of("APPROVER", "CLERK") : List.of("CLERK");
@@ -273,9 +273,9 @@ class BffRolesTest {
                     List<String> permissions = roles.stream()
                             .filter(r -> active == null || r.equals("USER") || r.equals(active))
                             .flatMap(r -> PERMISSIONS.get(r).stream()).sorted().toList();
-                    // Le etichette dei ruoli di base solo su TENANT_A: su TENANT_B valgono i codici
+                    // Labels of the base roles only on TENANT_A: on TENANT_B the codes apply
                     List<SessionContext.Role> base = operational.isEmpty() || !t.equals("TENANT_A") ? List.of()
-                            : List.of(new SessionContext.Role("USER", "Utente"));
+                            : List.of(new SessionContext.Role("USER", "User"));
                     return new Resolved(username, username + "@example.org", t, tenants, roles, permissions,
                             operational.stream().map(r -> new SessionContext.Role(r, LABELS.get(r))).toList(), active,
                             base);
@@ -302,7 +302,7 @@ class BffRolesTest {
                 this.resolver = resolver;
             }
 
-            /** Quello che fa LoginSuccessHandler dopo lo IAM. */
+            /** What LoginSuccessHandler does after the IAM. */
             @GetMapping("/test/signin")
             org.springframework.http.ResponseEntity<Void> signIn(@RequestParam String user, HttpServletRequest request) {
                 AuthorizationResolver.Resolved r = resolver.resolve(user, null);
@@ -313,7 +313,7 @@ class BffRolesTest {
                 return org.springframework.http.ResponseEntity.noContent().build();
             }
 
-            /** X-Active-Role come lo vede l'applicazione: getHeader, getHeaders e quante volte in getHeaderNames. */
+            /** X-Active-Role as the application sees it: getHeader, getHeaders and how many times in getHeaderNames. */
             @GetMapping("/api/role")
             String role(HttpServletRequest request) {
                 String one = request.getHeader("x-active-role");

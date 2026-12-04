@@ -9,10 +9,10 @@ import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.data.redis.serializer.SerializationException;
 
 /**
- * Serializzazione Java degli attributi di sessione su Redis, come quella predefinita di Spring Session, ma un
- * attributo illeggibile (classe rinominata o con un altro serialVersionUID, scritto da un'altra versione
- * dell'applicazione) vale null invece di far fallire la richiesta con 500. Spring Session scarta gli attributi
- * null: senza {@link SessionContext} la sessione conta come assente (401, o un nuovo login su /bff/login).
+ * Java serialization of session attributes on Redis, like Spring Session's default one, except that an
+ * unreadable attribute (renamed class or another serialVersionUID, written by another version of the
+ * application) becomes null instead of failing the request with 500. Spring Session drops null attributes:
+ * without a {@link SessionContext} the session counts as absent (401, or a new login on /bff/login).
  */
 public class TolerantSessionSerializer implements RedisSerializer<Object> {
 
@@ -35,12 +35,12 @@ public class TolerantSessionSerializer implements RedisSerializer<Object> {
         try {
             return delegate.deserialize(bytes);
         } catch (SerializationException e) {
-            // Un attributo vecchio resta in Redis fino alla scadenza della sessione: si avvisa una volta sola
+            // An old attribute stays in Redis until the session expires: warn only once
             if (warned.compareAndSet(false, true)) {
-                log.warn("Attributo di sessione illeggibile, ignorato (scritto da un'altra versione?): {}",
+                log.warn("Unreadable session attribute, ignored (written by another version?): {}",
                         e.getMostSpecificCause().toString());
             } else {
-                log.debug("Attributo di sessione illeggibile, ignorato: {}", e.getMostSpecificCause().toString());
+                log.debug("Unreadable session attribute, ignored: {}", e.getMostSpecificCause().toString());
             }
             return null;
         }

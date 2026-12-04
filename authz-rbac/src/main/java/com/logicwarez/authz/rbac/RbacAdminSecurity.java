@@ -4,7 +4,7 @@ import com.logicwarez.authz.rbac.admin.AdminScope;
 import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
 
 /**
- * Regola di accesso alle API di amministrazione, da aggiungere alla SecurityFilterChain dell'applicazione:
+ * Access rule for the administration APIs, to add to the application's SecurityFilterChain:
  * <pre>
  * .authorizeHttpRequests(auth -> RbacAdminSecurity.adminApi(auth).anyRequest().authenticated())
  * </pre>

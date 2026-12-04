@@ -37,8 +37,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * API di amministrazione RBAC per il frontend (/api/v1/admin/**), autenticata con la sessione di authz-bff.
- * Contratto in docs/authz-admin-openapi-spec.json, generato e verificato dal build (AdminOpenApiTest).
+ * RBAC administration API for the frontend (/api/v1/admin/**), authenticated with the authz-bff session.
+ * Contract in docs/authz-admin-openapi-spec.json, generated and checked by the build (AdminOpenApiTest).
  */
 @RestController
 @RequestMapping("/api/v1/admin")

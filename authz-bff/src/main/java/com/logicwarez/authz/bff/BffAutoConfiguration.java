@@ -30,7 +30,7 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.SupplierJwtDecoder;
 
-/** Componenti del BFF incorporato; si collegano alla sicurezza con {@link BffConfigurer}. */
+/** Components of the embedded BFF; they are wired into security with {@link BffConfigurer}. */
 @AutoConfiguration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @EnableConfigurationProperties(BffProperties.class)
@@ -38,10 +38,10 @@ import org.springframework.security.oauth2.jwt.SupplierJwtDecoder;
         BffControllers.SessionAdminController.class, UserSessions.UserSessionController.class, AuthzController.class})
 public class BffAutoConfiguration {
 
-    /** Nome del decoder dei token di authz.bff.bearer: un JwtDecoder dell'applicazione non lo sostituisce. */
+    /** Name of the token decoder of authz.bff.bearer: an application JwtDecoder does not replace it. */
     public static final String BEARER_DECODER = "authzBearerJwtDecoder";
 
-    /** Nome del decoder dei logout token di authz.bff.backchannel-logout. */
+    /** Name of the logout token decoder of authz.bff.backchannel-logout. */
     public static final String LOGOUT_DECODER = "authzLogoutTokenDecoder";
 
     @Bean
@@ -50,8 +50,8 @@ public class BffAutoConfiguration {
     }
 
     /**
-     * Decoder degli access token dello IAM per authz.bff.bearer, creato al primo token (l'applicazione parte anche
-     * con lo IAM spento). Un bean con lo stesso nome lo sostituisce (per esempio nei test).
+     * Decoder of the IAM access tokens for authz.bff.bearer, created at the first token (the application also starts
+     * with the IAM down). A bean with the same name replaces it (for example in tests).
      */
     @Bean(BEARER_DECODER)
     @ConditionalOnProperty(name = "authz.bff.bearer.enabled", havingValue = "true")
@@ -63,7 +63,7 @@ public class BffAutoConfiguration {
                     : registrations.findByRegistrationId(properties.oidc().registrationId())
                             .getProviderDetails().getIssuerUri();
             if (issuer == null) {
-                throw new IllegalStateException("authz.bff.bearer.issuer-uri mancante e provider OIDC senza issuer-uri");
+                throw new IllegalStateException("Missing authz.bff.bearer.issuer-uri; OIDC provider has none");
             }
             NimbusJwtDecoder decoder = (NimbusJwtDecoder) JwtDecoders.fromIssuerLocation(issuer);
             OAuth2TokenValidator<Jwt> client = token -> bearer.allowedClients().isEmpty()
@@ -75,7 +75,7 @@ public class BffAutoConfiguration {
         });
     }
 
-    /** Decoder dei logout token: chiavi, emittente e client della registrazione OIDC del login; creato al primo uso. */
+    /** Logout token decoder: keys, issuer and client of the login's OIDC registration; created at first use. */
     @Bean(LOGOUT_DECODER)
     @ConditionalOnProperty(name = "authz.bff.backchannel-logout.enabled", havingValue = "true")
     @ConditionalOnMissingBean(name = LOGOUT_DECODER)
@@ -84,7 +84,7 @@ public class BffAutoConfiguration {
             ClientRegistration registration = registrations.findByRegistrationId(properties.oidc().registrationId());
             ClientRegistration.ProviderDetails provider = registration.getProviderDetails();
             if (provider.getJwkSetUri() == null || provider.getIssuerUri() == null) {
-                throw new IllegalStateException("Back-channel logout: provider OIDC senza jwk-set-uri o issuer-uri");
+                throw new IllegalStateException("Back-channel logout: OIDC provider without jwk-set-uri or issuer-uri");
             }
             NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(provider.getJwkSetUri()).validateType(false).build();
             decoder.setJwtValidator(BackChannelLogout.validator(provider.getIssuerUri(), registration.getClientId()));

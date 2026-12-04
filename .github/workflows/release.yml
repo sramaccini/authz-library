@@ -1,6 +1,6 @@
-# Release: al push di un tag vX.Y.Z uguale alla versione dei pom, build e test, pubblicazione delle librerie
-# (authz-session, authz-rbac, authz-bff e il parent) su GitHub Packages, su Maven Central se i segreti del Central
-# Portal sono configurati, e GitHub Release con le note del CHANGELOG.
+# Release: on push of a vX.Y.Z tag equal to the pom version, build and test, publication of the libraries
+# (authz-session, authz-rbac, authz-bff and the parent) to GitHub Packages, to Maven Central if the Central
+# Portal secrets are configured, and a GitHub Release with the CHANGELOG notes.
 name: Release
 
 on:
@@ -27,23 +27,23 @@ jobs:
           server-username: GITHUB_ACTOR
           server-password: GITHUB_TOKEN
 
-      - name: Tag uguale alla versione dei pom
+      - name: Tag equal to the pom version
         run: |
           VERSION=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
           if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Il tag $GITHUB_REF_NAME non corrisponde alla versione dei pom ($VERSION)"
+            echo "::error::Tag $GITHUB_REF_NAME does not match the pom version ($VERSION)"
             exit 1
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
-      - name: Build, test e pubblicazione su GitHub Packages
+      - name: Build, test and publish to GitHub Packages
         run: mvn -B deploy
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # Maven Central (stesse coordinate, lettura senza token): solo se i segreti del Central Portal ci sono.
-      # Il namespace com.logicwarez va verificato sul portale; la chiave GPG pubblica sta su un keyserver.
+      # Maven Central (same coordinates, read without a token): only if the Central Portal secrets are there.
+      # The com.logicwarez namespace must be verified on the portal; the public GPG key is on a keyserver.
       - uses: actions/setup-java@v4
         if: env.CENTRAL_USERNAME != ''
         with:
@@ -54,7 +54,7 @@ jobs:
           server-username: CENTRAL_USERNAME
           server-password: CENTRAL_PASSWORD
 
-      - name: Pubblicazione su Maven Central
+      - name: Publish to Maven Central
         if: env.CENTRAL_USERNAME != ''
         run: mvn -B -Pcentral -DskipTests deploy
         env:
@@ -66,7 +66,7 @@ jobs:
         run: |
           awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on {print}' CHANGELOG.md > notes.md
           JARS="authz-session/target/authz-session-$VERSION*.jar authz-rbac/target/authz-rbac-$VERSION*.jar authz-bff/target/authz-bff-$VERSION*.jar"
-          # Tag ripubblicato: la release esiste gia', se ne aggiornano note e jar
+          # Tag republished: the release already exists, its notes and jars are updated
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release edit "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --draft=false --latest
             gh release upload "$GITHUB_REF_NAME" $JARS --clobber

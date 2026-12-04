@@ -1,6 +1,6 @@
 package com.logicwarez.authz.session;
 
-/** Utente inesistente, disattivato o privo di ruoli sul tenant richiesto. */
+/** Unknown or deactivated user, or no roles on the requested tenant. */
 public class UserNotAuthorizedException extends RuntimeException {
 
     public UserNotAuthorizedException(String message) {

@@ -43,17 +43,17 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * BFF incorporato nell'applicazione:
+ * BFF embedded in the application:
  * <pre>
  * http.with(BffConfigurer.bff(), Customizer.withDefaults())
  *     .authorizeHttpRequests(auth -> auth
  *         .requestMatchers(BffControllers.PUBLIC_PATHS).permitAll()
  *         .anyRequest().authenticated());
  * </pre>
- * Login OIDC, SessionContext in Spring Session, 401 sulle chiamate senza sessione (mai redirect), CSRF per
- * applicazioni a pagina singola (cookie XSRF-TOKEN leggibile dalla pagina, header X-XSRF-TOKEN sulle scritture),
- * controllo Origin, header X-Permissions-Version, X-Active-Role con il ruolo operativo della sessione e limite di
- * frequenza sul login: le regole di contracts/bff.yaml di Quadrava.
+ * OIDC login, SessionContext in Spring Session, 401 on calls without a session (never a redirect), CSRF for
+ * single-page applications (XSRF-TOKEN cookie readable by the page, X-XSRF-TOKEN header on writes),
+ * Origin check, X-Permissions-Version header, X-Active-Role with the session's operational role and a rate
+ * limit on login: the rules of Quadrava's contracts/bff.yaml.
  */
 public class BffConfigurer extends AbstractHttpConfigurer<BffConfigurer, HttpSecurity> {
 
@@ -65,7 +65,7 @@ public class BffConfigurer extends AbstractHttpConfigurer<BffConfigurer, HttpSec
     public void init(HttpSecurity http) {
         ApplicationContext context = http.getSharedObject(ApplicationContext.class);
         http.with(SessionContextConfigurer.sessionContext(), Customizer.withDefaults());
-        // token relay: il client autorizzato del login va nella sessione (Redis) e finisce con lei
+        // token relay: the login's authorized client goes into the session (Redis) and ends with it
         SessionAccessTokens relay = context.getBeanProvider(SessionAccessTokens.class).getIfAvailable();
         if (relay != null) {
             http.oauth2Login(login -> login.authorizedClientRepository(relay.repository()));
@@ -76,16 +76,16 @@ public class BffConfigurer extends AbstractHttpConfigurer<BffConfigurer, HttpSec
                                 context.getBean(ClientRegistrationRepository.class))))
                 .successHandler(context.getBean(LoginSupport.LoginSuccessHandler.class))
                 .failureHandler(context.getBean(LoginSupport.LoginFailureHandler.class)));
-        // API per una SPA: mai redirect alla pagina di login, sempre 401
+        // API for a SPA: never a redirect to the login page, always 401
         http.exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
-        // spa(): token letto dall'header X-XSRF-TOKEN; il cookie XSRF-TOKEN non e' HttpOnly perche' la pagina lo legge
-        // Le richieste autenticate con un token (BearerTokenFilter) non portano credenziali implicite: niente CSRF
+        // spa(): token read from the X-XSRF-TOKEN header; the XSRF-TOKEN cookie is not HttpOnly: the page reads it
+        // Requests authenticated with a token (BearerTokenFilter) carry no implicit credentials: no CSRF
         http.csrf(csrf -> csrf.spa().csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                 .ignoringRequestMatchers(request -> request.getAttribute(BearerTokenFilter.ATTRIBUTE) != null)
-                // chiamata dallo IAM, da server a server, autenticata dalla firma del logout token
+                // called by the IAM, server to server, authenticated by the logout token's signature
                 .ignoringRequestMatchers(PathPatternRequestMatcher.withDefaults()
                         .matcher(HttpMethod.POST, BackChannelLogout.PATH)));
-        // POST /logout e' di BffControllers (risposta JSON con l'indirizzo di logout sullo IAM)
+        // POST /logout belongs to BffControllers (JSON response with the logout address on the IAM)
         http.logout(logout -> logout.disable());
     }
 
@@ -125,7 +125,7 @@ public class BffConfigurer extends AbstractHttpConfigurer<BffConfigurer, HttpSec
         problem(response, status, "about:blank", detail, null);
     }
 
-    /** Problem con un tipo proprio; title e' il detail, extra sono campi JSON gia' formattati (o null). */
+    /** Problem with its own type; title is the detail, extra are already formatted JSON fields (or null). */
     static void problem(HttpServletResponse response, HttpStatus status, String type, String detail, String extra)
             throws IOException {
         response.setStatus(status.value());
@@ -157,8 +157,8 @@ public class BffConfigurer extends AbstractHttpConfigurer<BffConfigurer, HttpSec
     }
 
     /**
-     * Legge il token CSRF a ogni richiesta, cosi' il cookie XSRF-TOKEN arriva al browser gia' con la prima risposta
-     * (Spring Security lo crea solo quando qualcuno lo legge).
+     * Reads the CSRF token on every request, so the XSRF-TOKEN cookie reaches the browser with the first response
+     * (Spring Security creates it only when someone reads it).
      */
     static final class CsrfCookieFilter extends OncePerRequestFilter {
 
@@ -173,9 +173,9 @@ public class BffConfigurer extends AbstractHttpConfigurer<BffConfigurer, HttpSec
     }
 
     /**
-     * Header {@code X-Active-Role} (ADR-28 di Quadrava): per l'applicazione, e per i servizi a cui inoltra le
-     * richieste, e' il ruolo operativo attivo della sessione, mai quello mandato dalla pagina; assente senza ruolo
-     * operativo e per le richieste con un token, che hanno i permessi di tutti i ruoli.
+     * {@code X-Active-Role} header (Quadrava's ADR-28): for the application, and for the services it forwards
+     * requests to, it is the session's active operational role, never the one sent by the page; missing without an
+     * operational role and for requests with a token, which have the permissions of all roles.
      */
     static final class ActiveRoleFilter extends OncePerRequestFilter {
 
@@ -185,7 +185,7 @@ public class BffConfigurer extends AbstractHttpConfigurer<BffConfigurer, HttpSec
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
                 throws ServletException, IOException {
             chain.doFilter(new HttpServletRequestWrapper(request) {
-                // letto quando serve: il filtro dei token, che segna la richiesta, puo' venire dopo questo
+                // read when needed: the token filter, which marks the request, may come after this one
                 private String role() {
                     return request.getAttribute(BearerTokenFilter.ATTRIBUTE) != null ? null
                             : SessionContext.from(request).map(SessionContext::currentRole).orElse(null);
@@ -218,7 +218,7 @@ public class BffConfigurer extends AbstractHttpConfigurer<BffConfigurer, HttpSec
         }
     }
 
-    /** Versione dei permessi della sessione su ogni risposta: quando cambia, la UI ricarica i permessi. */
+    /** The session's permissions version on every response: when it changes, the UI reloads the permissions. */
     static final class PermissionsVersionFilter extends OncePerRequestFilter {
 
         private final EffectivePermissions permissions;
@@ -238,7 +238,7 @@ public class BffConfigurer extends AbstractHttpConfigurer<BffConfigurer, HttpSec
         }
     }
 
-    /** Limite per IP sugli ingressi del login; contatore su Redis condiviso tra le istanze, fail-open. */
+    /** Per-IP limit on the login entry points; counter on Redis shared between instances, fail-open. */
     static final class LoginRateLimitFilter extends OncePerRequestFilter {
 
         private static final Logger log = LoggerFactory.getLogger(LoginRateLimitFilter.class);
@@ -273,7 +273,7 @@ public class BffConfigurer extends AbstractHttpConfigurer<BffConfigurer, HttpSec
                     return;
                 }
             } catch (DataAccessException e) {
-                log.warn("Rate limiting del login non disponibile: {}", e.toString());
+                log.warn("Login rate limiting unavailable: {}", e.toString());
             }
             chain.doFilter(request, response);
         }

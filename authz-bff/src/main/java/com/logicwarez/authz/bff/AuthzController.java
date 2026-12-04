@@ -24,18 +24,18 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Contratto di autorizzazione di Quadrava (contracts/authz.yaml): la UI usa i permessi solo per nascondere o
- * disabilitare parti dell'interfaccia, il controllo vero resta su ogni API. I permessi sono quelli del tenant della
- * sessione, fissati al login o al cambio di tenant, piu' quelli dei {@link PermissionContributor} dell'applicazione,
- * che decidono anche i controlli con una risorsa. {@code app} e' richiesto dal contratto ma non filtra
- * (un'applicazione per back end). Con i ruoli operativi i permessi sono quelli del ruolo attivo della sessione: un
- * {@code role} mandato dalla pagina (query o corpo) e' ignorato, la pagina non puo' allargare i propri permessi.
+ * Quadrava's authorization contract (contracts/authz.yaml): the UI uses the permissions only to hide or disable
+ * parts of the interface, the real check stays on every API. The permissions are those of the session's tenant,
+ * fixed at login or on a tenant switch, plus those of the application's {@link PermissionContributor}s, which
+ * also decide the checks with a resource. {@code app} is required by the contract but does not filter
+ * (one application per back end). With operational roles the permissions are those of the session's active role: a
+ * {@code role} sent by the page (query or body) is ignored, the page cannot widen its own permissions.
  */
 @RestController
 public class AuthzController {
 
     static final String VERSION_HEADER = "X-Permissions-Version";
-    /** Numero massimo di controlli in un batch (maxItems del contratto). */
+    /** Maximum number of checks in a batch (the contract's maxItems). */
     static final int MAX_CHECKS = 200;
     private static final Pattern PERMISSION = Pattern.compile("^[a-z0-9]+\\.[a-z0-9]+\\.[a-z0-9]+$");
 
@@ -84,9 +84,9 @@ public class AuthzController {
     }
 
     /**
-     * Ruoli dell'utente sul tenant della sessione: quelli di base ({@code base: true}, valgono sempre) e quelli
-     * operativi, uno attivo alla volta. 404 senza ruoli operativi, come un servizio che non li conosce: il chiamante
-     * lavora allora con tutti i permessi.
+     * The user's roles on the session's tenant: the base ones ({@code base: true}, they always apply) and the
+     * operational ones, one active at a time. 404 without operational roles, like a service that does not know them:
+     * the caller then works with all the permissions.
      */
     @GetMapping("/authz/roles")
     public ResponseEntity<?> roles(@RequestParam(required = false) String app,
@@ -101,7 +101,7 @@ public class AuthzController {
         session.operationalRoles().forEach(r -> operational.add(r.id()));
         Map<String, RoleView> roles = new LinkedHashMap<>();
         session.baseRoles().forEach(r -> roles.put(r.id(), new RoleView(r.id(), r.label(), true)));
-        // Un resolver che non indica le etichette dei ruoli di base: valgono i codici
+        // A resolver that does not give the labels of the base roles: the codes apply
         session.roles().stream().filter(r -> !operational.contains(r))
                 .forEach(r -> roles.putIfAbsent(r, new RoleView(r, r, true)));
         session.operationalRoles().forEach(r -> roles.put(r.id(), new RoleView(r.id(), r.label(), false)));
@@ -132,7 +132,7 @@ public class AuthzController {
     public record CheckResponse(List<CheckResult> results) {
     }
 
-    /** Un ruolo di {@code GET /authz/roles}: {@code base} vale sempre, gli altri sono operativi. */
+    /** A role of {@code GET /authz/roles}: {@code base} always applies, the others are operational. */
     public record RoleView(String id, String label, boolean base) {
     }
 }

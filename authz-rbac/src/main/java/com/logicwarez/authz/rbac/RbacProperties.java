@@ -6,20 +6,20 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * @param flyway    migrazioni dello schema RBAC, indipendenti da quelle dell'applicazione che incorpora la libreria
- * @param schema    schema PostgreSQL delle tabelle RBAC (creato dalle migrazioni); vuoto: lo schema predefinito della
- *                  connessione, come fino alla 2.1. Cambiarlo su un database esistente non sposta i dati.
- * @param directory elenco in sola lettura degli utenti del tenant per l'interfaccia
- * @param tokens    token di accesso personali
+ * @param flyway    migrations of the RBAC schema, independent of those of the application embedding the library
+ * @param schema    PostgreSQL schema of the RBAC tables (created by the migrations); empty: the connection's default
+ *                  schema, as up to 2.1. Changing it on an existing database does not move the data.
+ * @param directory read-only list of the tenant's users for the UI
+ * @param tokens    personal access tokens
  */
 @ConfigurationProperties("authz.rbac")
 public record RbacProperties(@DefaultValue Flyway flyway, String schema, @DefaultValue Directory directory,
                              @DefaultValue Tokens tokens) {
 
     /**
-     * @param locations  script SQL; in sviluppo si aggiungono i dati demo (es. classpath:db/authz/seed)
-     * @param table      history table dedicata: le versioni non si scontrano con quelle dell'applicazione
-     * @param outOfOrder ammesso solo in sviluppo, quando i seed hanno versioni piu' alte dello schema
+     * @param locations  SQL scripts; in development the demo data is added (e.g. classpath:db/authz/seed)
+     * @param table      dedicated history table: the versions do not clash with the application's
+     * @param outOfOrder allowed only in development, when the seeds have higher versions than the schema
      */
     public record Flyway(@DefaultValue("true") boolean enabled,
                          @DefaultValue("classpath:db/authz/migration") List<String> locations,
@@ -28,20 +28,20 @@ public record RbacProperties(@DefaultValue Flyway flyway, String schema, @Defaul
     }
 
     /**
-     * {@code GET /api/v1/directory/users}: utenti attivi del tenant della sessione, per i selettori dell'interfaccia.
+     * {@code GET /api/v1/directory/users}: active users of the session's tenant, for the UI selectors.
      *
-     * @param permission permesso dell'applicazione richiesto per leggere l'elenco; vuoto: endpoint non esposto (il
-     *                   servizio {@code TenantDirectory} resta disponibile al codice dell'applicazione)
+     * @param permission application permission required to read the list; empty: endpoint not exposed (the
+     *                   {@code TenantDirectory} service stays available to the application's code)
      */
     public record Directory(String permission) {
     }
 
     /**
-     * Token di accesso personali ({@code /api/v1/tokens}), accettati da {@code authz.bff.bearer}.
+     * Personal access tokens ({@code /api/v1/tokens}), accepted by {@code authz.bff.bearer}.
      *
-     * @param enabled    endpoint e verifica dei token; spento: i token esistenti non sono accettati
-     * @param maxPerUser token attivi (non revocati, non scaduti) per utente
-     * @param maxDays    durata massima di un token, in giorni
+     * @param enabled    endpoints and token verification; off: existing tokens are not accepted
+     * @param maxPerUser active tokens (not revoked, not expired) per user
+     * @param maxDays    maximum lifetime of a token, in days
      */
     public record Tokens(@DefaultValue("false") boolean enabled,
                          @DefaultValue("20") int maxPerUser,

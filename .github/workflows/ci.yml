@@ -1,4 +1,4 @@
-# Build e test a ogni push e pull request; i test di integrazione usano il Docker del runner (Testcontainers).
+# Build and test on every push and pull request; the integration tests use the runner's Docker (Testcontainers).
 name: CI
 
 on:

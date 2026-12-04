@@ -27,9 +27,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * Modello RBAC in-process: ruoli e permessi per tenant, API di amministrazione /api/v1/admin/**,
- * migrazioni dello schema con una history Flyway propria. La protezione delle rotte di amministrazione
- * resta all'applicazione (vedi {@link RbacAdminSecurity}).
+ * In-process RBAC model: roles and permissions per tenant, administration APIs /api/v1/admin/**,
+ * schema migrations with their own Flyway history. Protecting the administration routes is up to
+ * the application (see {@link RbacAdminSecurity}).
  */
 @AutoConfiguration(after = DataSourceAutoConfiguration.class)
 @EnableConfigurationProperties(RbacProperties.class)

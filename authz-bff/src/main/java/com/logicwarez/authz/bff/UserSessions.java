@@ -26,12 +26,12 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Sessioni dell'utente collegato (ASVS 3.3.4): elenco con dispositivo e ultimo accesso, chiusura di una sessione o di
- * tutte le altre. Usa l'indice per username di Spring Session (repository "indexed"); senza, {@code 501}.
+ * Sessions of the signed-in user (ASVS 3.3.4): list with device and last access, closing one session or all
+ * the others. Uses Spring Session's index by username ("indexed" repository); without it, {@code 501}.
  */
 public final class UserSessions {
 
-    /** Attributi di sessione scritti al login. */
+    /** Session attributes written at login. */
     static final String CLIENT_IP = "authz.bff.client_ip";
     static final String USER_AGENT = "authz.bff.user_agent";
     static final String OIDC_SID = "authz.bff.oidc_sid";
@@ -44,14 +44,14 @@ public final class UserSessions {
     }
 
     /**
-     * Una sessione come la vede l'utente o l'amministratore. {@code id} e' un hash dell'identificativo della
-     * sessione: non e' il valore del cookie e non permette di usarla.
+     * A session as the user or the administrator sees it. {@code id} is a hash of the session identifier: it is
+     * not the cookie value and does not allow using the session.
      */
     public record SessionView(String id, Instant createdAt, Instant lastAccessedAt, String ipAddress,
                               String userAgent, String tenant, boolean current) {
     }
 
-    /** Identificativo pubblico della sessione: i primi 16 byte dello SHA-256 dell'id, in esadecimale. */
+    /** Public identifier of the session: the first 16 bytes of the SHA-256 of the id, in hexadecimal. */
     static String publicId(String sessionId) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(sessionId.getBytes(StandardCharsets.UTF_8));
@@ -75,7 +75,7 @@ public final class UserSessions {
                 .toList();
     }
 
-    /** {@code /bff/sessions}: solo con la sessione del browser (le richieste con un token non arrivano qui). */
+    /** {@code /bff/sessions}: only with the browser session (requests with a token do not get here). */
     @RestController
     public static class UserSessionController {
 
@@ -94,7 +94,7 @@ public final class UserSessions {
             return ResponseEntity.ok(views(repository.findByPrincipalName(user.username()), currentId(request)));
         }
 
-        /** Chiude una sessione dell'utente, anche quella corrente (come un logout senza uscire dallo IAM). */
+        /** Closes one of the user's sessions, the current one included (like a logout without leaving the IAM). */
         @DeleteMapping("/bff/sessions/{id}")
         public ResponseEntity<?> end(@PathVariable String id, @AuthenticationPrincipal SessionContext user,
                                      HttpServletRequest request) {
@@ -119,7 +119,7 @@ public final class UserSessions {
             return BffControllers.problem(HttpStatus.NOT_FOUND, "Unknown session");
         }
 
-        /** Chiude tutte le sessioni dell'utente tranne quella della richiesta. */
+        /** Closes all the user's sessions except the one of the request. */
         @DeleteMapping("/bff/sessions")
         public ResponseEntity<?> endOthers(@AuthenticationPrincipal SessionContext user, HttpServletRequest request) {
             FindByIndexNameSessionRepository<? extends Session> repository = sessions.getIfAvailable();

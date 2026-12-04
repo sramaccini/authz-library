@@ -33,23 +33,23 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * Regole sulle richieste delle sessioni del browser: login recente prima delle azioni sensibili
- * ({@code authz.bff.recent-login}) e limite di frequenza per utente ({@code authz.bff.session-rate-limit}).
- * Le richieste con un token ({@link TokenAuthentication}) non passano di qui.
+ * Rules on the requests of browser sessions: recent login before sensitive actions
+ * ({@code authz.bff.recent-login}) and per-user rate limit ({@code authz.bff.session-rate-limit}).
+ * Requests with a token ({@link TokenAuthentication}) do not go through here.
  */
 final class SessionGuards {
 
-    /** Attributi di sessione: momento dell'autenticazione sullo IAM, max_age chiesto da /bff/login. */
+    /** Session attributes: time of the authentication on the IAM, max_age asked by /bff/login. */
     static final String AUTH_TIME = "authz.bff.auth_time";
     static final String MAX_AGE = "authz.bff.max_age";
 
-    /** Tipo del Problem quando serve un login piu' recente. */
+    /** Problem type when a more recent login is needed. */
     static final String RECENT_LOGIN_REQUIRED = "urn:problem:authz:recent-login-required";
 
     private SessionGuards() {
     }
 
-    /** Sessione del browser autenticata, null per una richiesta anonima o con un token. */
+    /** Authenticated browser session, null for an anonymous request or one with a token. */
     static SessionContext browserSession() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         return authentication instanceof SessionAuthentication && !(authentication instanceof TokenAuthentication)
@@ -57,8 +57,8 @@ final class SessionGuards {
     }
 
     /**
-     * Percorsi delle proprieta': {@code /api/admin/**} (tutti i metodi) o {@code POST /api/me/tokens} (solo quel
-     * metodo).
+     * Paths of the properties: {@code /api/admin/**} (all methods) or {@code POST /api/me/tokens} (only that
+     * method).
      */
     static List<RequestMatcher> matchers(List<String> entries) {
         return entries.stream().map(String::strip).filter(e -> !e.isEmpty()).map(entry -> {
@@ -71,10 +71,10 @@ final class SessionGuards {
     }
 
     /**
-     * Sui percorsi indicati, una sessione autenticata sullo IAM da piu' di {@code max-age} riceve {@code 401} con
-     * il Problem {@value #RECENT_LOGIN_REQUIRED}: la pagina rimanda a {@code /bff/login?max_age=...} e lo IAM chiede di
-     * nuovo le credenziali. Una sessione senza il momento dell'autenticazione (aperta prima della 2.4.0) conta come
-     * vecchia.
+     * On the given paths, a session authenticated on the IAM more than {@code max-age} ago gets {@code 401} with
+     * the Problem {@value #RECENT_LOGIN_REQUIRED}: the page redirects to {@code /bff/login?max_age=...}, the IAM asks
+     * for the credentials again. A session without the authentication time (opened before 2.4.0) counts as
+     * old.
      */
     static final class RecentLoginFilter extends OncePerRequestFilter {
 
@@ -109,7 +109,7 @@ final class SessionGuards {
         }
     }
 
-    /** Limite per utente sulle richieste delle sessioni del browser, contatore su Redis, fail-open. */
+    /** Per-user limit on the requests of browser sessions, counter on Redis, fail-open. */
     static final class SessionRateLimitFilter extends OncePerRequestFilter {
 
         private final List<RequestMatcher> paths;
@@ -119,7 +119,7 @@ final class SessionGuards {
         SessionRateLimitFilter(BffProperties.SessionRateLimit properties, StringRedisTemplate redis) {
             this.paths = matchers(properties.paths());
             this.counter = new RateCounter(redis, properties.redisKeyPrefix(), properties.maxRequests(),
-                    properties.window(), "sessioni");
+                    properties.window(), "sessions");
             this.window = properties.window();
         }
 
@@ -141,7 +141,7 @@ final class SessionGuards {
         }
     }
 
-    /** Contatore a finestra fissa su Redis condiviso tra le istanze; senza Redis o con Redis giu' non limita. */
+    /** Fixed-window counter on Redis shared between instances; without Redis or with Redis down it does not limit. */
     static final class RateCounter {
 
         private static final Logger log = LoggerFactory.getLogger(RateCounter.class);
@@ -172,15 +172,15 @@ final class SessionGuards {
                 }
                 return count != null && count > max;
             } catch (DataAccessException e) {
-                log.warn("Rate limiting delle {} non disponibile: {}", label, e.toString());
+                log.warn("Rate limiting of {} unavailable: {}", label, e.toString());
                 return false;
             }
         }
     }
 
     /**
-     * Richiesta di autorizzazione allo IAM con il {@code max_age} chiesto da {@code /bff/login}: lo IAM chiede di
-     * nuovo le credenziali se la sua sessione e' piu' vecchia (con 0, sempre).
+     * Authorization request to the IAM with the {@code max_age} asked by {@code /bff/login}: the IAM asks for the
+     * credentials again if its session is older (with 0, always).
      */
     static final class MaxAgeAuthorizationRequestResolver implements OAuth2AuthorizationRequestResolver {
 

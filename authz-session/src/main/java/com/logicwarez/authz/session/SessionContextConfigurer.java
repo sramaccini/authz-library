@@ -11,14 +11,14 @@ import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 
 /**
- * Collega il {@link SessionContext} a una SecurityFilterChain:
+ * Connects the {@link SessionContext} to a SecurityFilterChain:
  * <pre>
  * http.with(SessionContextConfigurer.sessionContext(), Customizer.withDefaults())
  *     .authorizeHttpRequests(auth -> auth.anyRequest().authenticated());
  * </pre>
- * Il SecurityContext non viene salvato in sessione: si ricostruisce a ogni richiesta dal SessionContext,
- * cosi' in sessione c'e' un solo oggetto, piccolo e serializzabile. 401 senza sessione, 403 senza permesso,
- * scritti direttamente (senza error dispatch verso /error, che potrebbe cambiare lo status).
+ * The SecurityContext is not stored in the session: it is rebuilt from the SessionContext on every request,
+ * so the session holds a single small, serializable object. 401 without a session, 403 without a permission,
+ * written directly (without an error dispatch to /error, which could change the status).
  */
 public class SessionContextConfigurer extends AbstractHttpConfigurer<SessionContextConfigurer, HttpSecurity> {
 

@@ -15,19 +15,20 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
 /**
- * Contesto di sicurezza dell'utente, salvato come attributo della sessione HTTP (Spring Session su Redis)
- * al termine del login. Sostituisce il payload {@code session:<SESSION_ID>} scritto a mano dal vecchio BFF.
+ * The user's security context, stored as an attribute of the HTTP session (Spring Session on Redis) at the end
+ * of the login. It replaces the {@code session:<SESSION_ID>} payload written by hand by the old BFF.
  *
- * @param name      nome completo da mostrare (claim "name" dello IAM), null se assente
- * @param tenants   tenant su cui l'utente puo' lavorare, compreso quello della sessione; vuoto se non gestiti
- * @param expiresAt scadenza assoluta: la sessione scade per inattivita' (timeout standard di Spring Session)
- *                  oppure a questa data, anche se l'utente resta attivo
- * @param operationalRoles ruoli operativi che l'utente puo' scegliere, uno alla volta (ADR-28 di Quadrava); vuoto
- *                  se l'utente non ne ha: i permessi sono allora quelli di tutti i suoi ruoli
- * @param currentRole ruolo operativo attivo: i permessi sono quelli dei ruoli di base piu' questo; null senza ruoli
- *                  operativi
- * @param baseRoles ruoli di base dell'utente sul tenant, con l'etichetta: valgono sempre, accanto al ruolo operativo
- *                  attivo; per {@code GET /authz/roles}. Vuoto senza ruoli operativi o se il resolver non li indica
+ * @param name      full name to display (the IAM's "name" claim), null if missing
+ * @param tenants   tenants the user can work on, including the session's one; empty if not managed
+ * @param expiresAt absolute expiry: the session expires on inactivity (Spring Session's standard timeout)
+ *                  or at this time, even if the user stays active
+ * @param operationalRoles operational roles the user can choose, one at a time (Quadrava's ADR-28); empty
+ *                  if the user has none: the permissions are then those of all their roles
+ * @param currentRole active operational role: the permissions are those of the base roles plus this one; null
+ *                  without operational roles
+ * @param baseRoles the user's base roles on the tenant, with labels: they always apply, next to the active
+ *                  operational role; for {@code GET /authz/roles}. Empty without operational roles or if the
+ *                  resolver does not provide them
  */
 public record SessionContext(String username,
                              String name,
@@ -42,15 +43,15 @@ public record SessionContext(String username,
                              String currentRole,
                              List<Role> baseRoles) implements Serializable {
 
-    // Invariato con i ruoli operativi: un record si deserializza per nome dei campi, e quelli assenti in una sessione
-    // scritta dalla versione precedente valgono null (nessun ruolo operativo).
+    // Unchanged with the operational roles: a record is deserialized by field name, and the fields missing in a session
+    // written by the previous version are null (no operational role).
     @Serial
     private static final long serialVersionUID = 2L;
 
-    /** Nome dell'attributo di sessione che contiene il contesto. */
+    /** Name of the session attribute that holds the context. */
     public static final String ATTRIBUTE = SessionContext.class.getName();
 
-    /** Tenant offerto all'utente: identificativo e nome da mostrare. */
+    /** Tenant offered to the user: identifier and name to display. */
     public record Tenant(String id, String label) implements Serializable {
 
         @Serial
@@ -65,13 +66,13 @@ public record SessionContext(String username,
         baseRoles = baseRoles == null ? List.of() : List.copyOf(baseRoles);
     }
 
-    /** Senza ruoli operativi. */
+    /** Without operational roles. */
     public SessionContext(String username, String name, String email, String tenantId, List<Tenant> tenants,
                           List<String> roles, List<String> permissions, Instant createdAt, Instant expiresAt) {
         this(username, name, email, tenantId, tenants, roles, permissions, createdAt, expiresAt, List.of(), null);
     }
 
-    /** Senza le etichette dei ruoli di base (2.7.0). */
+    /** Without the labels of the base roles (2.7.0). */
     public SessionContext(String username, String name, String email, String tenantId, List<Tenant> tenants,
                           List<String> roles, List<String> permissions, Instant createdAt, Instant expiresAt,
                           List<Role> operationalRoles, String currentRole) {
@@ -79,7 +80,7 @@ public record SessionContext(String username,
                 currentRole, List.of());
     }
 
-    /** Ruolo dell'utente (operativo o di base): identificativo e nome da mostrare. */
+    /** A role of the user (operational or base): identifier and name to display. */
     public record Role(String id, String label) implements Serializable {
 
         @Serial
@@ -103,22 +104,22 @@ public record SessionContext(String username,
     }
 
     /**
-     * Versione dei permessi (header X-Permissions-Version del contratto di Quadrava): cambia quando cambiano
-     * i permessi, per esempio dopo un cambio di tenant, o il ruolo operativo; uguale per insiemi uguali.
+     * Permissions version (the X-Permissions-Version header of Quadrava's contract): it changes when the
+     * permissions change, for example after a tenant switch, or with the operational role; equal for equal sets.
      */
     public String permissionsVersion() {
         return versionOf(permissions, currentRole);
     }
 
-    /** Versione di un insieme di permessi, senza ruolo operativo. */
+    /** Version of a set of permissions, without an operational role. */
     public static String versionOf(Collection<String> permissions) {
         return versionOf(permissions, null);
     }
 
     /**
-     * Versione di un insieme di permessi con il ruolo operativo attivo (stessa regola di
-     * {@link #permissionsVersion()}): due ruoli con gli stessi permessi danno versioni diverse, cosi' la UI vede il
-     * cambio. Senza ruolo e' quella di sempre.
+     * Version of a set of permissions with the active operational role (same rule as
+     * {@link #permissionsVersion()}): two roles with the same permissions give different versions, so the UI sees
+     * the switch. Without a role it is the usual one.
      */
     public static String versionOf(Collection<String> permissions, String role) {
         try {
@@ -133,7 +134,7 @@ public record SessionContext(String username,
         }
     }
 
-    /** Contesto della sessione corrente, senza crearne una nuova. */
+    /** Context of the current session, without creating a new one. */
     public static Optional<SessionContext> from(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         return session == null ? Optional.empty() : from(session);

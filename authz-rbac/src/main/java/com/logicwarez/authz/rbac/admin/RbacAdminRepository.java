@@ -22,7 +22,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/** Query e comandi del modello RBAC per l'amministrazione (JdbcClient, nessun ORM). */
+/** Queries and commands of the RBAC model for administration (JdbcClient, no ORM). */
 @Repository
 public class RbacAdminRepository {
 
@@ -41,7 +41,7 @@ public class RbacAdminRepository {
         this.jdbc = jdbc;
     }
 
-    // --- Permessi (catalogo in sola lettura) ---
+    // --- Permissions (read-only catalog) ---
 
     public List<PermissionView> listPermissions() {
         return jdbc.sql("SELECT permission_code, description FROM app_permission ORDER BY permission_code")
@@ -59,7 +59,7 @@ public class RbacAdminRepository {
                 .list());
     }
 
-    // --- Ruoli ---
+    // --- Roles ---
 
     private static final String SELECT_ROLES = """
             SELECT r.role_code, r.description, r.is_system, r.is_base, r.version, p.permission_code
@@ -79,7 +79,7 @@ public class RbacAdminRepository {
                 .list()).stream().findFirst();
     }
 
-    /** Permessi dei ruoli richiesti; i codici inesistenti non compaiono nella mappa. */
+    /** Permissions of the requested roles; unknown codes are not in the map. */
     public Map<String, SortedSet<String>> rolePermissions(Collection<String> roleCodes) {
         if (roleCodes.isEmpty()) {
             return Map.of();
@@ -99,7 +99,7 @@ public class RbacAdminRepository {
                 .update();
     }
 
-    /** @return false se la version non corrisponde (modifica concorrente) */
+    /** @return false if the version does not match (concurrent change) */
     public boolean updateRole(String code, String description, boolean base, int expectedVersion) {
         return jdbc.sql("""
                         UPDATE app_role SET description = :description, is_base = :base, version = version + 1
@@ -142,7 +142,7 @@ public class RbacAdminRepository {
         jdbc.sql("DELETE FROM app_role WHERE role_code = :code").param("code", code).update();
     }
 
-    // --- Tenant ---
+    // --- Tenants ---
 
     public List<TenantView> listTenants() {
         return jdbc.sql("SELECT code, description FROM tenant ORDER BY code")
@@ -157,7 +157,7 @@ public class RbacAdminRepository {
                 .optional();
     }
 
-    /** Lock sulla riga del tenant: serializza le modifiche concorrenti alle assegnazioni dello stesso tenant. */
+    /** Lock on the tenant's row: serializes concurrent changes to the assignments of the same tenant. */
     public boolean lockTenant(String code) {
         return jdbc.sql("SELECT code FROM tenant WHERE code = :code FOR UPDATE")
                 .param("code", code)
@@ -173,7 +173,7 @@ public class RbacAdminRepository {
                 .update();
     }
 
-    // --- Utenti e assegnazioni ---
+    // --- Users and assignments ---
 
     public Optional<UserRow> findUser(String username) {
         return jdbc.sql("SELECT id, username, email, is_active FROM app_user WHERE username = :username")
@@ -198,7 +198,7 @@ public class RbacAdminRepository {
                 .update();
     }
 
-    /** Assegnazioni dell'utente: tenant -> ruoli, ordinate. */
+    /** The user's assignments: tenant -> roles, sorted. */
     public SortedMap<String, SortedSet<String>> userAssignments(UUID userId) {
         SortedMap<String, SortedSet<String>> result = new TreeMap<>();
         jdbc.sql("""
@@ -212,7 +212,7 @@ public class RbacAdminRepository {
         return result;
     }
 
-    /** Utenti con almeno un ruolo sul tenant, paginati per username, con i ruoli di quel tenant. */
+    /** Users with at least one role on the tenant, paged by username, with their roles on that tenant. */
     public List<TenantUserView> tenantUsers(String tenant, int limit, int offset) {
         Map<String, TenantUserView> users = new LinkedHashMap<>();
         jdbc.sql("""
@@ -262,7 +262,7 @@ public class RbacAdminRepository {
                 .single();
     }
 
-    /** Elimina l'utente; i suoi token personali vanno con lui (ON DELETE CASCADE). */
+    /** Deletes the user; their personal tokens go with them (ON DELETE CASCADE). */
     public void deleteUser(UUID userId) {
         jdbc.sql("DELETE FROM app_user WHERE id = :userId").param("userId", userId).update();
     }
@@ -273,8 +273,9 @@ public class RbacAdminRepository {
     }
 
     /**
-     * Voci di audit del tenant (e, con {@code withoutTenant}, quelle senza tenant) che nominano l'utente come autore,
-     * come oggetto o in uno stato JSON. {@code quoted} e' il nome come stringa JSON, cercato nel testo degli stati.
+     * Audit entries of the tenant (and, with {@code withoutTenant}, those without a tenant) that name the user as
+     * actor, as target or in a JSON state. {@code quoted} is the name as a JSON string, searched in the text of the
+     * states.
      */
     public List<AuditRow> auditMentioning(String tenant, boolean withoutTenant, String username, String quoted) {
         String like = "%" + quoted.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
@@ -330,7 +331,7 @@ public class RbacAdminRepository {
                 .update();
     }
 
-    /** Voci di audit, piu' recenti prima; tenant null = tutti i tenant. */
+    /** Audit entries, most recent first; null tenant = all tenants. */
     public List<AuditEntry> listAudit(String tenant, int limit, int offset) {
         return jdbc.sql("""
                         SELECT id, occurred_at, actor, actor_tenant, action, target_type, target, tenant_id,

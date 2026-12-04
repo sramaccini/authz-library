@@ -6,7 +6,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Esempio di API di dominio: utente e permessi arrivano dalla sessione, senza chiamate in rete. */
+/** Example domain API: user and permissions come from the session, without network calls. */
 @RestController
 public class MeController {
 

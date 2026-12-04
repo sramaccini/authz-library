@@ -22,8 +22,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Token di accesso personali dell'utente della sessione ({@code authz.rbac.tokens.enabled}). Si gestiscono solo da
- * una sessione del browser: una richiesta fatta con un token non crea, elenca ne' revoca token (403).
+ * Personal access tokens of the session's user ({@code authz.rbac.tokens.enabled}). They are managed only from
+ * a browser session: a request made with a token does not create, list or revoke tokens (403).
  */
 @RestController
 @RequestMapping("/api/v1/tokens")
@@ -35,7 +35,7 @@ public class PersonalAccessTokenController {
         this.tokens = tokens;
     }
 
-    /** @param expiresInDays durata in giorni, al massimo authz.rbac.tokens.max-days; predefinita 90 */
+    /** @param expiresInDays lifetime in days, at most authz.rbac.tokens.max-days; default 90 */
     public record CreateRequest(@NotBlank @Size(max = 100) String name, @Min(1) Integer expiresInDays) {
     }
 
@@ -69,7 +69,7 @@ public class PersonalAccessTokenController {
                 .build();
     }
 
-    /** Il contesto di una sessione del browser, null per una richiesta con un token. */
+    /** The context of a browser session, null for a request with a token. */
     private static SessionContext session(Authentication authentication) {
         return authentication instanceof TokenAuthentication ? null
                 : authentication != null && authentication.getPrincipal() instanceof SessionContext s ? s : null;

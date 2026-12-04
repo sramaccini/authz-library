@@ -18,8 +18,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Tabelle in uno schema dedicato ({@code authz.rbac.schema}): migrazioni, history e query della libreria restano
- * nello schema, lo schema public dell'applicazione non viene toccato. Senza Docker il test viene saltato.
+ * Tables in a dedicated schema ({@code authz.rbac.schema}): the library's migrations, history and queries stay
+ * in that schema, the application's public schema is not touched. Without Docker the test is skipped.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(classes = RbacSchemaTest.TestApp.class, webEnvironment = SpringBootTest.WebEnvironment.NONE,
@@ -40,7 +40,7 @@ class RbacSchemaTest {
     TenantDirectory directory;
 
     @Test
-    void tabelleEHistoryNelloSchemaDedicato() {
+    void tablesAndHistoryInTheDedicatedSchema() {
         List<String> schemas = jdbc.sql("""
                         SELECT DISTINCT table_schema FROM information_schema.tables
                          WHERE table_name IN ('app_user', 'authz_schema_history', 'personal_access_token')""")
@@ -51,21 +51,21 @@ class RbacSchemaTest {
     }
 
     @Test
-    void queryQualificateConLoSchema() {
-        jdbc.sql("INSERT INTO authz.tenant (code, description) VALUES ('SEDE', 'Sede')").update();
+    void queriesQualifiedWithTheSchema() {
+        jdbc.sql("INSERT INTO authz.tenant (code, description) VALUES ('OFFICE', 'Office')").update();
         jdbc.sql("INSERT INTO authz.app_user (username, email) VALUES ('lucia', 'lucia@example.org')").update();
-        jdbc.sql("INSERT INTO authz.app_role (role_code) VALUES ('LETTORE')").update();
+        jdbc.sql("INSERT INTO authz.app_role (role_code) VALUES ('READER')").update();
         jdbc.sql("""
                 INSERT INTO authz.role_permission (role_id, permission_id)
                 SELECT r.id, p.id FROM authz.app_role r, authz.app_permission p
-                 WHERE r.role_code = 'LETTORE' AND p.permission_code = 'authz.session.revoke'""").update();
+                 WHERE r.role_code = 'READER' AND p.permission_code = 'authz.session.revoke'""").update();
         jdbc.sql("""
                 INSERT INTO authz.user_role (user_id, role_id, tenant_id)
-                SELECT u.id, r.id, 'SEDE' FROM authz.app_user u, authz.app_role r
-                 WHERE u.username = 'lucia' AND r.role_code = 'LETTORE'""").update();
+                SELECT u.id, r.id, 'OFFICE' FROM authz.app_user u, authz.app_role r
+                 WHERE u.username = 'lucia' AND r.role_code = 'READER'""").update();
 
         assertThat(authorization.resolve("lucia", null).permissions()).containsExactly("authz.session.revoke");
-        assertThat(directory.search("SEDE", "luc", 10)).extracting(TenantDirectory.DirectoryUser::username)
+        assertThat(directory.search("OFFICE", "luc", 10)).extracting(TenantDirectory.DirectoryUser::username)
                 .containsExactly("lucia");
     }
 

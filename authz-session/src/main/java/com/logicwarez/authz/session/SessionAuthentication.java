@@ -8,9 +8,9 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Utente autenticato tramite la sessione del BFF.
- * Authority: i permessi cosi' come sono (es. "clinical.patient.read") e i ruoli con prefisso "ROLE_",
- * quindi hasAuthority('clinical.patient.read') e hasRole('DOCTOR') funzionano entrambi.
+ * User authenticated through the BFF session.
+ * Authorities: the permissions as they are (e.g. "clinical.patient.read") and the roles with the "ROLE_" prefix,
+ * so hasAuthority('clinical.patient.read') and hasRole('DOCTOR') both work.
  */
 public class SessionAuthentication extends AbstractAuthenticationToken {
 
@@ -29,7 +29,7 @@ public class SessionAuthentication extends AbstractAuthenticationToken {
 
     @Override
     public Object getCredentials() {
-        return null; // il SESSION_ID non viene esposto
+        return null; // the SESSION_ID is not exposed
     }
 
     @Override

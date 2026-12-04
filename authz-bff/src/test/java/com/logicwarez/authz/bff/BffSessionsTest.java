@@ -46,8 +46,8 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Sessioni dell'utente e back-channel logout su un Redis vero (repository indicizzato). Il login passa dal
- * LoginSuccessHandler vero con un utente OIDC costruito dal test al posto dello IAM. Senza Docker il test viene saltato.
+ * User sessions and back-channel logout on a real Redis (indexed repository). The login goes through the
+ * real LoginSuccessHandler with an OIDC user built by the test instead of the IAM. Without Docker the test is skipped.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(classes = BffSessionsTest.TestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -74,38 +74,38 @@ class BffSessionsTest {
         base = "http://localhost:" + environment.getProperty("local.server.port");
     }
 
-    // --- Sessioni dell'utente ---
+    // --- User sessions ---
 
     @Test
-    void elencoDelleProprieSessioni() throws Exception {
-        String user = "elenco." + System.nanoTime();
-        Browser office = signIn(user, "sid-a", "Firefox ufficio", "203.0.113.7");
-        Browser home = signIn(user, "sid-b", "Safari casa", "198.51.100.9");
+    void listOfOwnSessions() throws Exception {
+        String user = "list." + System.nanoTime();
+        Browser office = signIn(user, "sid-a", "Firefox office", "203.0.113.7");
+        Browser home = signIn(user, "sid-b", "Safari home", "198.51.100.9");
 
         HttpResponse<String> r = office.send("GET", "/bff/sessions");
         assertThat(r.statusCode()).isEqualTo(200);
         JsonNode list = JSON.readTree(r.body());
         assertThat(list).hasSize(2);
-        assertThat(r.body()).as("mai l'id della sessione").doesNotContain(office.sessionId(), home.sessionId());
+        assertThat(r.body()).as("never the session id").doesNotContain(office.sessionId(), home.sessionId());
         JsonNode current = find(list, "current", "true");
-        assertThat(current.path("userAgent").asString()).isEqualTo("Firefox ufficio");
+        assertThat(current.path("userAgent").asString()).isEqualTo("Firefox office");
         assertThat(current.path("ipAddress").asString()).isEqualTo("203.0.113.7");
         assertThat(current.path("tenant").asString()).isEqualTo("TENANT_A");
         assertThat(current.path("id").asString()).matches("[0-9a-f]{32}");
         assertThat(current.path("createdAt").asString()).isNotEmpty();
-        assertThat(find(list, "current", "false").path("userAgent").asString()).isEqualTo("Safari casa");
+        assertThat(find(list, "current", "false").path("userAgent").asString()).isEqualTo("Safari home");
     }
 
     @Test
-    void chiusuraDiUnaSessioneODiTutteLeAltre() throws Exception {
-        String user = "chiusura." + System.nanoTime();
+    void closingOneSessionOrAllTheOthers() throws Exception {
+        String user = "closing." + System.nanoTime();
         Browser office = signIn(user, "sid-1", "Firefox", "203.0.113.1");
         Browser home = signIn(user, "sid-2", "Safari", "203.0.113.2");
         Browser phone = signIn(user, "sid-3", "Mobile", "203.0.113.3");
         String homeId = find(JSON.readTree(office.send("GET", "/bff/sessions").body()), "userAgent", "Safari")
                 .path("id").asString();
 
-        assertThat(office.send("DELETE", "/bff/sessions/" + homeId).statusCode()).as("senza CSRF").isEqualTo(403);
+        assertThat(office.send("DELETE", "/bff/sessions/" + homeId).statusCode()).as("without CSRF").isEqualTo(403);
         assertThat(office.write("DELETE", "/bff/sessions/" + homeId).statusCode()).isEqualTo(204);
         assertThat(home.send("GET", "/bff/user").statusCode()).isEqualTo(401);
         assertThat(office.write("DELETE", "/bff/sessions/" + homeId).statusCode()).isEqualTo(404);
@@ -113,17 +113,17 @@ class BffSessionsTest {
 
         assertThat(office.write("DELETE", "/bff/sessions").statusCode()).isEqualTo(204);
         assertThat(phone.send("GET", "/bff/user").statusCode()).isEqualTo(401);
-        assertThat(office.send("GET", "/bff/user").statusCode()).as("la sessione corrente resta").isEqualTo(200);
+        assertThat(office.send("GET", "/bff/user").statusCode()).as("the current session stays").isEqualTo(200);
         assertThat(JSON.readTree(office.send("GET", "/bff/sessions").body())).hasSize(1);
     }
 
     @Test
-    void sessioniDiUnUtenteVisteDallAmministratore() throws Exception {
-        String user = "vista." + System.nanoTime();
+    void sessionsOfAUserSeenByTheAdministrator() throws Exception {
+        String user = "seen." + System.nanoTime();
         signIn(user, "sid-x", "Firefox", "203.0.113.4");
         signIn(user, "sid-y", "Safari", "203.0.113.5");
-        Browser admin = signIn("admin.globale", "sid-admin", "Edge", "203.0.113.6");
-        Browser other = signIn("altro." + System.nanoTime(), "sid-z", "Edge", "203.0.113.6");
+        Browser admin = signIn("global.admin", "sid-admin", "Edge", "203.0.113.6");
+        Browser other = signIn("other." + System.nanoTime(), "sid-z", "Edge", "203.0.113.6");
 
         HttpResponse<String> r = admin.send("GET", "/bff/admin/users/" + user + "/sessions");
         assertThat(r.statusCode()).isEqualTo(200);
@@ -136,7 +136,7 @@ class BffSessionsTest {
     // --- Back-channel logout ---
 
     @Test
-    void logoutDalloIamPerSidOPerSub() throws Exception {
+    void logoutFromTheIamBySidOrBySub() throws Exception {
         String user = "iam." + System.nanoTime();
         String sub = "sub-" + user;
         Browser first = signIn(user, sub, "sid-p", "Firefox", "203.0.113.8");
@@ -146,43 +146,43 @@ class BffSessionsTest {
         assertThat(bySid.statusCode()).isEqualTo(200);
         assertThat(bySid.headers().firstValue("Cache-Control")).hasValueSatisfying(v -> assertThat(v).contains("no-store"));
         assertThat(first.send("GET", "/bff/user").statusCode()).isEqualTo(401);
-        assertThat(second.send("GET", "/bff/user").statusCode()).as("altra sessione dello IAM").isEqualTo(200);
+        assertThat(second.send("GET", "/bff/user").statusCode()).as("another IAM session").isEqualTo(200);
 
         Browser third = signIn(user, sub, "sid-r", "Mobile", "203.0.113.10");
         assertThat(backChannel(TestTokens.sign(TestTokens.logoutClaims(sub, null).build())).statusCode()).isEqualTo(200);
-        assertThat(second.send("GET", "/bff/user").statusCode()).as("tutte le sessioni del sub").isEqualTo(401);
+        assertThat(second.send("GET", "/bff/user").statusCode()).as("all the sessions of the sub").isEqualTo(401);
         assertThat(third.send("GET", "/bff/user").statusCode()).isEqualTo(401);
 
-        assertThat(backChannel(TestTokens.sign(TestTokens.logoutClaims("sconosciuto", "sid-ignoto").build())).statusCode())
-                .as("nessuna sessione: va bene lo stesso").isEqualTo(200);
+        assertThat(backChannel(TestTokens.sign(TestTokens.logoutClaims("unknown", "sid-unknown").build())).statusCode())
+                .as("no session: fine all the same").isEqualTo(200);
     }
 
     @Test
-    void logoutTokenNonValidi() throws Exception {
-        String user = "rifiuto." + System.nanoTime();
+    void invalidLogoutTokens() throws Exception {
+        String user = "rejected." + System.nanoTime();
         Browser browser = signIn(user, "sub-" + user, "sid-k", "Firefox", "203.0.113.11");
 
         String valid = TestTokens.sign(TestTokens.logoutClaims("sub-" + user, "sid-k").build());
         List<String> invalid = List.of(
                 TestTokens.signWithOtherKey(TestTokens.logoutClaims("sub-" + user, "sid-k").build()),
-                TestTokens.sign(TestTokens.logoutClaims("sub-" + user, "sid-k").audience("altro-client").build()),
+                TestTokens.sign(TestTokens.logoutClaims("sub-" + user, "sid-k").audience("other-client").build()),
                 TestTokens.sign(TestTokens.logoutClaims("sub-" + user, "sid-k").issuer("https://altro.test").build()),
                 TestTokens.sign(TestTokens.logoutClaims("sub-" + user, "sid-k").claim("events", Map.of()).build()),
                 TestTokens.sign(TestTokens.logoutClaims("sub-" + user, "sid-k").claim("nonce", "n").build()),
                 TestTokens.sign(TestTokens.logoutClaims(null, null).build()),
                 TestTokens.sign(TestTokens.logoutClaims("sub-" + user, "sid-k")
                         .expirationTime(java.util.Date.from(Instant.now().minusSeconds(600))).build()),
-                "non.un.jwt");
+                "not.a.jwt");
         for (String token : invalid) {
             HttpResponse<String> r = backChannel(token);
             assertThat(r.statusCode()).as(token).isEqualTo(400);
             assertThat(JSON.readTree(r.body()).path("error").asString()).isEqualTo("invalid_request");
         }
-        assertThat(post("/bff/backchannel-logout", "").statusCode()).as("senza logout_token").isEqualTo(400);
+        assertThat(post("/bff/backchannel-logout", "").statusCode()).as("without logout_token").isEqualTo(400);
         assertThat(browser.send("GET", "/bff/user").statusCode()).isEqualTo(200);
 
         assertThat(backChannel(valid).statusCode()).isEqualTo(200);
-        assertThat(backChannel(valid).statusCode()).as("stesso jti due volte").isEqualTo(400);
+        assertThat(backChannel(valid).statusCode()).as("same jti twice").isEqualTo(400);
         assertThat(browser.send("GET", "/bff/user").statusCode()).isEqualTo(401);
     }
 
@@ -202,7 +202,7 @@ class BffSessionsTest {
                 return node;
             }
         }
-        throw new AssertionError("Nessuna sessione con " + field + "=" + value + " in " + list);
+        throw new AssertionError("No session with " + field + "=" + value + " in " + list);
     }
 
     private Browser signIn(String user, String sid, String agent, String ip) throws Exception {
@@ -217,7 +217,7 @@ class BffSessionsTest {
         return browser;
     }
 
-    /** Un browser: i propri cookie, il proprio user agent e IP (X-Forwarded-For), redirect non seguiti. */
+    /** A browser: its own cookies, its own user agent and IP (X-Forwarded-For), redirects not followed. */
     private class Browser {
 
         private final Map<String, String> cookies = new LinkedHashMap<>();
@@ -275,7 +275,7 @@ class BffSessionsTest {
         AuthorizationResolver resolver() {
             return (username, tenant) -> new AuthorizationResolver.Resolved(username, username + "@example.org",
                     "TENANT_A", List.of(new SessionContext.Tenant("TENANT_A", "Sede A")), List.of("TEST"),
-                    List.of(username.equals("admin.globale") ? "authz.session.revokeglobal" : "demo.item.read"));
+                    List.of(username.equals("global.admin") ? "authz.session.revokeglobal" : "demo.item.read"));
         }
 
         @Bean
@@ -297,7 +297,7 @@ class BffSessionsTest {
                 this.handler = handler;
             }
 
-            /** Il ritorno dallo IAM: LoginSuccessHandler con un utente OIDC con sub e sid. */
+            /** The return from the IAM: LoginSuccessHandler with an OIDC user with sub and sid. */
             @GetMapping("/test/signin")
             void signIn(@RequestParam String user, @RequestParam String sub, @RequestParam String sid,
                         HttpServletRequest request, HttpServletResponse response) throws IOException {

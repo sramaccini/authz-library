@@ -5,9 +5,9 @@ import com.logicwarez.authz.session.SessionContext;
 import java.util.Set;
 
 /**
- * Ambito dell'amministratore, ricavato dalla sessione del BFF.
- * - authz.rbac.manage       -> amministratore delegato: solo il tenant della propria sessione;
- * - authz.rbac.manageglobal -> amministratore globale: tutti i tenant, definizione di ruoli e tenant, stato utenti.
+ * Scope of the administrator, taken from the BFF session.
+ * - authz.rbac.manage       -> delegated administrator: only the tenant of their own session;
+ * - authz.rbac.manageglobal -> global administrator: all tenants, definition of roles and tenants, user status.
  */
 public record AdminScope(String username, String tenantId, Set<String> permissions) {
 

@@ -2,7 +2,7 @@ package com.logicwarez.authz.rbac.admin;
 
 import org.springframework.http.HttpStatus;
 
-/** Errore dell'API di amministrazione, tradotto in application/problem+json da ApiExceptionHandler. */
+/** Error of the administration API, turned into application/problem+json by ApiExceptionHandler. */
 public class AdminProblem extends RuntimeException {
 
     private final HttpStatus status;

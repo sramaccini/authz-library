@@ -4,7 +4,9 @@ Notes for whoever continues the work. Read `README.md` first (modules, contract 
 locally) and `CHANGELOG.md`. Source of the original requirements:
 `docs/architectural_specification_bff_auth_service.md`.
 The user is Simone. Technical tone. Everything in the repository is written in English (documentation, code comments,
-commit messages, tags, release notes), since 2026-12-04.
+commit messages, tags, release notes), since 2026-12-04. Exception: the released Flyway migrations
+(`authz-rbac/src/main/resources/db/authz/migration/V1`–`V5`) and the demo seeds (`V99`–`V101`) keep their Italian
+comments, because Flyway checksums include comments; new migrations are written in English.
 
 ## Status
 

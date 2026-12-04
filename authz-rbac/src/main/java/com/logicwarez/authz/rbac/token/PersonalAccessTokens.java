@@ -21,17 +21,17 @@ import com.logicwarez.authz.session.PersonalAccessTokenVerifier;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Token di accesso personali: creati, elencati e revocati dal loro utente, salvati solo come hash SHA-256 (il token ha
- * 256 bit casuali: un hash lento non serve), mostrati una volta. Il token vale con i permessi dell'utente, risolti a
- * ogni richiesta: un utente disattivato o senza ruoli non entra nemmeno con il token. Creazione e revoca vanno
- * nell'audit RBAC.
+ * Personal access tokens: created, listed and revoked by their user, stored only as a SHA-256 hash (the token has
+ * 256 random bits: a slow hash is not needed), shown once. The token works with the user's permissions, resolved on
+ * every request: a deactivated user or one without roles cannot get in with the token either. Creation and
+ * revocation go to the RBAC audit.
  */
 public class PersonalAccessTokens implements PersonalAccessTokenVerifier {
 
-    /** Durata di un token creato senza indicarla. */
+    /** Lifetime of a token created without specifying it. */
     public static final int DEFAULT_DAYS = 90;
 
-    /** last_used_at si aggiorna al piu' una volta in questo intervallo, per non scrivere a ogni richiesta. */
+    /** last_used_at is updated at most once in this interval, so as not to write on every request. */
     private static final Duration LAST_USED_RESOLUTION = Duration.ofMinutes(1);
 
     private final RbacJdbc jdbc;
@@ -45,17 +45,17 @@ public class PersonalAccessTokens implements PersonalAccessTokenVerifier {
         this.clock = clock;
     }
 
-    /** @param hint inizio del token, per riconoscerlo nell'elenco */
+    /** @param hint start of the token, to recognize it in the list */
     public record TokenView(UUID id, String name, String hint, OffsetDateTime createdAt, OffsetDateTime expiresAt,
                             OffsetDateTime lastUsedAt) {
     }
 
-    /** Il token in chiaro: c'e' solo nella risposta della creazione. */
+    /** The plain token: present only in the creation response. */
     public record CreatedToken(UUID id, String name, String token, OffsetDateTime createdAt,
                                OffsetDateTime expiresAt) {
     }
 
-    /** Errore di una richiesta sui token, con lo status HTTP da rispondere. */
+    /** Error of a token request, with the HTTP status to answer. */
     public static class TokenException extends RuntimeException {
 
         private final int status;
@@ -75,7 +75,7 @@ public class PersonalAccessTokens implements PersonalAccessTokenVerifier {
         if (days < 1 || days > properties.maxDays()) {
             throw new TokenException(400, "Validity must be between 1 and " + properties.maxDays() + " days");
         }
-        // FOR UPDATE: due creazioni concorrenti dello stesso utente non superano insieme il limite
+        // FOR UPDATE: two concurrent creations by the same user do not exceed the limit together
         UUID userId = jdbc.sql("SELECT id FROM app_user WHERE username = :username AND is_active FOR UPDATE")
                 .param("username", username).query(UUID.class).optional()
                 .orElseThrow(() -> new TokenException(403, "User not active"));
@@ -103,7 +103,7 @@ public class PersonalAccessTokens implements PersonalAccessTokenVerifier {
         return new CreatedToken(id, name, token, created, expires);
     }
 
-    /** Token non revocati dell'utente, anche scaduti, piu' recenti prima. */
+    /** The user's non-revoked tokens, expired ones included, most recent first. */
     @Transactional(readOnly = true)
     public List<TokenView> list(String username) {
         return jdbc.sql("""

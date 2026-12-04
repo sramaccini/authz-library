@@ -1,4 +1,4 @@
-# Sviluppo locale: dati demo (utenti e tenant allineati al realm Keycloak importato) e cookie anche su http
+# Local development: demo data (users and tenants aligned with the imported Keycloak realm) and cookies over http too
 server:
   servlet:
     session:

@@ -13,8 +13,8 @@
     <artifactId>authz-session</artifactId>
     <name>authz-session</name>
     <description>
-        Contesto di sicurezza dell'utente in una sessione Spring Session su Redis, esposto a Spring Security.
-        Base comune di authz-bff e delle applicazioni che lo incorporano.
+        The user's security context in a Spring Session on Redis, exposed to Spring Security.
+        Common base of authz-bff and of the applications that embed it.
     </description>
 
     <dependencies>

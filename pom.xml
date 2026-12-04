@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-    Parent e aggregatore delle librerie ms-authz.
-    "mvn install" dalla radice compila e testa librerie ed esempio. Le release si pubblicano su GitHub Packages
-    dal workflow .github/workflows/release.yml (tag vX.Y.Z); l'esempio non viene pubblicato.
+    Parent and aggregator of the ms-authz libraries.
+    "mvn install" from the root builds and tests the libraries and the example. Releases are published on GitHub
+    Packages by the .github/workflows/release.yml workflow (tag vX.Y.Z); the example is not published.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -21,7 +21,7 @@
     <version>2.9.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>ms-authz</name>
-    <description>Librerie Spring Boot per login OIDC (BFF), sessione su Redis e RBAC per tenant.</description>
+    <description>Spring Boot libraries for OIDC login (BFF), a session on Redis and per-tenant RBAC.</description>
     <url>https://github.com/sramaccini/authz-library</url>
 
     <licenses>
@@ -57,7 +57,7 @@
     <properties>
         <java.version>25</java.version>
         <swagger-annotations.version>2.2.55</swagger-annotations.version>
-        <!-- Solo nei test: genera la definizione OpenAPI dell'API di amministrazione -->
+        <!-- Tests only: generates the OpenAPI definition of the admin API -->
         <springdoc.version>3.1.1</springdoc.version>
     </properties>
 
@@ -100,7 +100,7 @@
 
     <build>
         <plugins>
-            <!-- Sorgenti pubblicati accanto ai jar: navigazione e debug dalle applicazioni che usano le librerie -->
+            <!-- Sources published next to the jars: navigation and debugging from the applications that use the libraries -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-source-plugin</artifactId>
@@ -118,10 +118,10 @@
 
     <profiles>
         <!--
-            Pubblicazione su Maven Central (Central Portal), dal workflow di release dopo GitHub Packages:
-            mvn -Pcentral deploy. Aggiunge javadoc e firme GPG; l'esempio non si pubblica (excludeArtifacts).
-            Servono il namespace com.logicwarez verificato sul portale, il token del portale (server "central")
-            e la chiave GPG (MAVEN_GPG_KEY e MAVEN_GPG_PASSPHRASE nell'ambiente).
+            Publication on Maven Central (Central Portal), from the release workflow after GitHub Packages:
+            mvn -Pcentral deploy. Adds javadoc and GPG signatures; the example is not published (excludeArtifacts).
+            Needs the com.logicwarez namespace verified on the portal, the portal token (server "central")
+            and the GPG key (MAVEN_GPG_KEY and MAVEN_GPG_PASSPHRASE in the environment).
         -->
         <profile>
             <id>central</id>
@@ -148,7 +148,7 @@
                         <artifactId>maven-gpg-plugin</artifactId>
                         <version>3.2.7</version>
                         <configuration>
-                            <!-- chiave e passphrase dall'ambiente (MAVEN_GPG_KEY, MAVEN_GPG_PASSPHRASE) -->
+                            <!-- key and passphrase from the environment (MAVEN_GPG_KEY, MAVEN_GPG_PASSPHRASE) -->
                             <signer>bc</signer>
                         </configuration>
                         <executions>

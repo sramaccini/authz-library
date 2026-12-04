@@ -42,7 +42,7 @@ import java.util.List;
  */
 @RestController
 @RequestMapping("/api/v1/admin")
-@Tag(name = "Amministrazione RBAC")
+@Tag(name = "RBAC administration")
 @Validated
 public class RbacAdminController {
 
@@ -53,19 +53,19 @@ public class RbacAdminController {
     }
 
     @GetMapping("/permissions")
-    @Operation(summary = "Catalogo dei permessi (sola lettura)")
+    @Operation(summary = "Permission catalog (read-only)")
     public List<PermissionView> permissions() {
         return service.permissions();
     }
 
     @GetMapping("/roles")
-    @Operation(summary = "Ruoli con i relativi permessi")
+    @Operation(summary = "Roles with their permissions")
     public List<RoleView> roles() {
         return service.roles();
     }
 
     @PostMapping("/roles")
-    @Operation(summary = "Crea un ruolo (solo amministratore globale)")
+    @Operation(summary = "Creates a role (global administrator only)")
     @ResponseStatus(HttpStatus.CREATED)
     public RoleView createRole(@AuthenticationPrincipal SessionContext session,
                                @Valid @RequestBody RoleCreateRequest request) {
@@ -73,7 +73,8 @@ public class RbacAdminController {
     }
 
     @PutMapping("/roles/{code}")
-    @Operation(summary = "Sostituisce descrizione e permessi di un ruolo non di sistema (solo globale, con version)")
+    @Operation(summary = "Replaces description, permissions and base flag of a non-system role "
+            + "(global only, with version)")
     public RoleView updateRole(@AuthenticationPrincipal SessionContext session,
                                @PathVariable @Pattern(regexp = AdminApi.ROLE_CODE) String code,
                                @Valid @RequestBody RoleUpdateRequest request) {
@@ -81,7 +82,7 @@ public class RbacAdminController {
     }
 
     @DeleteMapping("/roles/{code}")
-    @Operation(summary = "Elimina un ruolo non assegnato e non di sistema (solo globale)")
+    @Operation(summary = "Deletes an unassigned, non-system role (global only)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteRole(@AuthenticationPrincipal SessionContext session,
                            @PathVariable @Pattern(regexp = AdminApi.ROLE_CODE) String code) {
@@ -89,13 +90,13 @@ public class RbacAdminController {
     }
 
     @GetMapping("/tenants")
-    @Operation(summary = "Tenant gestibili dall'amministratore")
+    @Operation(summary = "Tenants the administrator can manage")
     public List<TenantView> tenants(@AuthenticationPrincipal SessionContext session) {
         return service.tenants(AdminScope.of(session));
     }
 
     @PostMapping("/tenants")
-    @Operation(summary = "Crea un tenant (solo amministratore globale)")
+    @Operation(summary = "Creates a tenant (global administrator only)")
     @ResponseStatus(HttpStatus.CREATED)
     public TenantView createTenant(@AuthenticationPrincipal SessionContext session,
                                    @Valid @RequestBody TenantCreateRequest request) {
@@ -103,7 +104,7 @@ public class RbacAdminController {
     }
 
     @GetMapping("/tenants/{tenant}/users")
-    @Operation(summary = "Utenti con almeno un ruolo sul tenant, ordinati per username")
+    @Operation(summary = "Users with at least one role on the tenant, sorted by username")
     public List<TenantUserView> tenantUsers(@AuthenticationPrincipal SessionContext session,
                                             @PathVariable @Pattern(regexp = AdminApi.TENANT_CODE) String tenant,
                                             @RequestParam(defaultValue = "50") int limit,
@@ -112,7 +113,7 @@ public class RbacAdminController {
     }
 
     @PutMapping("/tenants/{tenant}/users/{username}/roles")
-    @Operation(summary = "Sostituisce i ruoli dell'utente sul tenant (lista vuota = nessun ruolo)")
+    @Operation(summary = "Replaces the user's roles on the tenant (empty list = no roles)")
     public UserView replaceUserRoles(@AuthenticationPrincipal SessionContext session,
                                      @PathVariable @Pattern(regexp = AdminApi.TENANT_CODE) String tenant,
                                      @PathVariable @Pattern(regexp = AdminApi.USERNAME) String username,
@@ -121,8 +122,8 @@ public class RbacAdminController {
     }
 
     @PostMapping("/tenants/{tenant}/users/{username}/forget")
-    @Operation(summary = "Pseudonimizza l'utente nell'audit del tenant (senza ruoli sul tenant); elimina l'utente "
-            + "se non ha piu' ruoli")
+    @Operation(summary = "Pseudonymizes the user in the tenant's audit log (no roles left on the tenant); "
+            + "deletes the user if no roles are left")
     public ForgetResult forgetUser(@AuthenticationPrincipal SessionContext session,
                                    @PathVariable @Pattern(regexp = AdminApi.TENANT_CODE) String tenant,
                                    @PathVariable @Pattern(regexp = AdminApi.USERNAME) String username,
@@ -131,14 +132,14 @@ public class RbacAdminController {
     }
 
     @GetMapping("/users/{username}")
-    @Operation(summary = "Utente con le assegnazioni visibili all'amministratore")
+    @Operation(summary = "User with the assignments visible to the administrator")
     public UserView user(@AuthenticationPrincipal SessionContext session,
                          @PathVariable @Pattern(regexp = AdminApi.USERNAME) String username) {
         return service.user(AdminScope.of(session), username);
     }
 
     @PostMapping("/users")
-    @Operation(summary = "Censisce un utente gia' presente nello IAM")
+    @Operation(summary = "Registers a user that already exists in the IAM")
     @ResponseStatus(HttpStatus.CREATED)
     public UserView createUser(@AuthenticationPrincipal SessionContext session,
                                @Valid @RequestBody UserCreateRequest request) {
@@ -146,7 +147,7 @@ public class RbacAdminController {
     }
 
     @PatchMapping("/users/{username}")
-    @Operation(summary = "Attiva/disattiva o cambia email (solo globale, non su se stessi)")
+    @Operation(summary = "Activates/deactivates or changes the email (global only, not on oneself)")
     public UserView updateUser(@AuthenticationPrincipal SessionContext session,
                                @PathVariable @Pattern(regexp = AdminApi.USERNAME) String username,
                                @Valid @RequestBody UserUpdateRequest request) {
@@ -154,7 +155,7 @@ public class RbacAdminController {
     }
 
     @GetMapping("/audit")
-    @Operation(summary = "Registro delle modifiche, piu' recenti prima (il delegato vede solo il proprio tenant)")
+    @Operation(summary = "Change log, most recent first (a delegate sees only their own tenant)")
     public List<AuditEntry> audit(@AuthenticationPrincipal SessionContext session,
                                   @RequestParam(required = false) @Pattern(regexp = AdminApi.TENANT_CODE) String tenant,
                                   @RequestParam(defaultValue = "50") int limit,

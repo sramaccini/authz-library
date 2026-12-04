@@ -13,8 +13,8 @@
     <artifactId>authz-rbac</artifactId>
     <name>authz-rbac</name>
     <description>
-        Modello RBAC su PostgreSQL (ruoli e permessi per tenant), risoluzione in-process al login e
-        API di amministrazione /api/v1/admin/**. Ex auth-service, ora libreria.
+        RBAC model on PostgreSQL (roles and permissions per tenant), in-process resolution at login and the
+        /api/v1/admin/** admin API. Formerly auth-service, now a library.
     </description>
 
     <dependencies>
@@ -46,7 +46,7 @@
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
-        <!-- Annotazioni OpenAPI sul controller; la definizione la genera AdminOpenApiTest con springdoc -->
+        <!-- OpenAPI annotations on the controller; AdminOpenApiTest generates the definition with springdoc -->
         <dependency>
             <groupId>io.swagger.core.v3</groupId>
             <artifactId>swagger-annotations-jakarta</artifactId>
@@ -56,7 +56,7 @@
             <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- RbacPostgresTest: PostgreSQL vero in un container (saltato senza Docker) -->
+        <!-- RbacPostgresTest: real PostgreSQL in a container (skipped without Docker) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-testcontainers</artifactId>

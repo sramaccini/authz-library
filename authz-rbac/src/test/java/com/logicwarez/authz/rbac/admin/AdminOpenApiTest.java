@@ -35,10 +35,10 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Genera con springdoc la definizione OpenAPI di /api/v1/admin/** e la confronta con
- * docs/authz-admin-openapi-spec.json: se il controller cambia e la definizione no, il build fallisce.
- * Per aggiornarla: {@code mvn -pl authz-rbac -am test -Dtest=AdminOpenApiTest -Dsurefire.failIfNoSpecifiedTests=false
- * -Dopenapi.update=true}. La copia generata resta comunque in target/authz-admin-openapi-spec.json.
+ * Generates the OpenAPI definition of /api/v1/admin/** with springdoc and compares it with
+ * docs/authz-admin-openapi-spec.json: if the controller changes and the definition does not, the build fails.
+ * To update it: {@code mvn -pl authz-rbac -am test -Dtest=AdminOpenApiTest -Dsurefire.failIfNoSpecifiedTests=false
+ * -Dopenapi.update=true}. The generated copy is always left in target/authz-admin-openapi-spec.json.
  */
 @SpringBootTest(classes = AdminOpenApiTest.TestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"springdoc.writer-with-order-by-keys=true", "springdoc.paths-to-match=/api/v1/admin/**"})
@@ -52,12 +52,12 @@ class AdminOpenApiTest {
     int port;
 
     @Test
-    void definizioneAggiornata() throws Exception {
+    void definitionUpToDate() throws Exception {
         HttpResponse<String> response = HttpClient.newHttpClient().send(
                 HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/v3/api-docs")).build(),
                 HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).isEqualTo(200);
-        // L'indentazione usa il separatore di riga del sistema: LF ovunque, per avere lo stesso file su Windows e in CI
+        // Indentation uses the system line separator: LF everywhere, to get the same file on Windows and in CI
         String generated = JSON.writeValueAsString(JSON.readTree(response.body())).replace("\r\n", "\n") + "\n";
 
         Files.writeString(Path.of("target", SPEC.getFileName().toString()), generated, StandardCharsets.UTF_8);
@@ -66,11 +66,11 @@ class AdminOpenApiTest {
             return;
         }
         assertThat(Files.readString(SPEC, StandardCharsets.UTF_8).replace("\r\n", "\n"))
-                .as("%s non corrisponde al controller: rigenerarla con -Dopenapi.update=true (vedi javadoc)", SPEC)
+                .as("%s does not match the controller: regenerate it with -Dopenapi.update=true (see javadoc)", SPEC)
                 .isEqualTo(generated);
     }
 
-    /** Solo il controller e la gestione degli errori, con il servizio finto: niente database, niente scan. */
+    /** Only the controller and the error handling, with a mock service: no database, no scanning. */
     @SpringBootConfiguration
     @EnableAutoConfiguration(exclude = {DataSourceAutoConfiguration.class, RbacAutoConfiguration.class})
     @EnableSpringHttpSession
@@ -96,8 +96,8 @@ class AdminOpenApiTest {
         @Bean
         OpenAPI adminOpenApi() {
             return new OpenAPI()
-                    .info(new Info().title("ms-authz - API di amministrazione RBAC").version("v1").description(DESCRIPTION))
-                    .servers(List.of(new Server().url("http://localhost:8080").description("Applicazione con authz-bff")))
+                    .info(new Info().title("ms-authz - RBAC administration API").version("v1").description(DESCRIPTION))
+                    .servers(List.of(new Server().url("http://localhost:8080").description("Application with authz-bff")))
                     .components(new Components().addSecuritySchemes("sessionCookie",
                             new SecurityScheme().type(SecurityScheme.Type.APIKEY).in(SecurityScheme.In.COOKIE)
                                     .name("SESSION_ID")))
@@ -105,33 +105,34 @@ class AdminOpenApiTest {
         }
 
         private static final String DESCRIPTION = """
-                API per l'interfaccia di amministrazione della SPA, esposte dall'applicazione che incorpora authz-bff e \
-                authz-rbac (stessa origine della SPA).
+                APIs for the SPA administration interface, exposed by the application that embeds authz-bff and \
+                authz-rbac (same origin as the SPA).
 
-                **Autenticazione**: cookie di sessione impostato dal BFF al login (`SESSION_ID` nell'applicazione di \
-                esempio; nessun token nel JavaScript). Le richieste `POST`, `PUT`, `PATCH`, `DELETE` devono avere \
-                l'header `X-XSRF-TOKEN` con il valore del cookie `XSRF-TOKEN`; un header `Origin` presente deve essere \
-                un'origine ammessa.
+                **Authentication**: session cookie set by the BFF at login (`SESSION_ID` in the example \
+                application; no token in JavaScript). `POST`, `PUT`, `PATCH`, `DELETE` requests must carry the \
+                `X-XSRF-TOKEN` header with the value of the `XSRF-TOKEN` cookie; an `Origin` header, if present, \
+                must be an allowed origin.
 
-                **Ambiti**
-                - `authz.rbac.manage` (ruolo `TENANT_ADMIN`): amministratore delegato, solo il tenant della propria \
-                sessione.
-                - `authz.rbac.manageglobal` (ruolo `GLOBAL_ADMIN`): tutti i tenant; in esclusiva definisce ruoli, crea \
-                tenant, attiva e disattiva utenti.
+                **Scopes**
+                - `authz.rbac.manage` (role `TENANT_ADMIN`): delegated administrator, only the tenant of their own \
+                session.
+                - `authz.rbac.manageglobal` (role `GLOBAL_ADMIN`): every tenant; exclusively defines roles, creates \
+                tenants, activates and deactivates users.
 
-                **Regole**
-                - Il catalogo dei permessi e i ruoli di sistema (`system: true`) si modificano solo con le migrazioni.
-                - I permessi la cui azione finisce in `global` esistono solo in `GLOBAL_ADMIN`; un amministratore \
-                delegato non assegna né toglie ruoli che li contengono.
-                - Nessuno può modificare le proprie assegnazioni o disattivare se stesso.
-                - Le modifiche hanno effetto al login successivo degli utenti coinvolti; per un effetto immediato si \
-                revocano le sessioni con `DELETE /bff/admin/users/{username}/sessions` (endpoint di authz-bff).
-                - Ogni modifica è registrata nell'audit.
+                **Rules**
+                - The permission catalog and the system roles (`system: true`) change only through migrations.
+                - Permissions whose action ends in `global` exist only in `GLOBAL_ADMIN`; a delegated administrator \
+                neither assigns nor removes roles that contain them.
+                - Nobody can change their own assignments or deactivate themselves.
+                - Changes take effect at the next login of the users involved; for an immediate effect, revoke the \
+                sessions with `DELETE /bff/admin/users/{username}/sessions` (an authz-bff endpoint).
+                - Every change is recorded in the audit log.
 
-                **Errori**: `application/problem+json` (RFC 9457), `type` = `urn:problem:auth-service:<codice>`: \
+                **Errors**: `application/problem+json` (RFC 9457), `type` = `urn:problem:auth-service:<code>`: \
                 `tenant-out-of-scope`, `global-admin-required`, `global-role`, `self-modification`, `system-role`, \
-                `access-denied` (403); `unknown-role`, `unknown-permission`, `global-permission` (400); `not-found` \
-                (404); `version-mismatch`, `role-exists`, `role-assigned`, `tenant-exists`, `user-exists` (409).
+                `access-denied` (403); `unknown-role`, `unknown-permission`, `global-permission`, \
+                `invalid-pseudonym` (400); `not-found` (404); `version-mismatch`, `role-exists`, `role-assigned`, \
+                `tenant-exists`, `user-exists`, `pseudonym-exists`, `user-has-roles` (409).
                 """;
     }
 }

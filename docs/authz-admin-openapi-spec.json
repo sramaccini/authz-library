@@ -1,13 +1,13 @@
 {
   "openapi" : "3.1.0",
   "info" : {
-    "description" : "API per l'interfaccia di amministrazione della SPA, esposte dall'applicazione che incorpora authz-bff e authz-rbac (stessa origine della SPA).\n\n**Autenticazione**: cookie di sessione impostato dal BFF al login (`SESSION_ID` nell'applicazione di esempio; nessun token nel JavaScript). Le richieste `POST`, `PUT`, `PATCH`, `DELETE` devono avere l'header `X-XSRF-TOKEN` con il valore del cookie `XSRF-TOKEN`; un header `Origin` presente deve essere un'origine ammessa.\n\n**Ambiti**\n- `authz.rbac.manage` (ruolo `TENANT_ADMIN`): amministratore delegato, solo il tenant della propria sessione.\n- `authz.rbac.manageglobal` (ruolo `GLOBAL_ADMIN`): tutti i tenant; in esclusiva definisce ruoli, crea tenant, attiva e disattiva utenti.\n\n**Regole**\n- Il catalogo dei permessi e i ruoli di sistema (`system: true`) si modificano solo con le migrazioni.\n- I permessi la cui azione finisce in `global` esistono solo in `GLOBAL_ADMIN`; un amministratore delegato non assegna né toglie ruoli che li contengono.\n- Nessuno può modificare le proprie assegnazioni o disattivare se stesso.\n- Le modifiche hanno effetto al login successivo degli utenti coinvolti; per un effetto immediato si revocano le sessioni con `DELETE /bff/admin/users/{username}/sessions` (endpoint di authz-bff).\n- Ogni modifica è registrata nell'audit.\n\n**Errori**: `application/problem+json` (RFC 9457), `type` = `urn:problem:auth-service:<codice>`: `tenant-out-of-scope`, `global-admin-required`, `global-role`, `self-modification`, `system-role`, `access-denied` (403); `unknown-role`, `unknown-permission`, `global-permission` (400); `not-found` (404); `version-mismatch`, `role-exists`, `role-assigned`, `tenant-exists`, `user-exists` (409).\n",
-    "title" : "ms-authz - API di amministrazione RBAC",
+    "description" : "APIs for the SPA administration interface, exposed by the application that embeds authz-bff and authz-rbac (same origin as the SPA).\n\n**Authentication**: session cookie set by the BFF at login (`SESSION_ID` in the example application; no token in JavaScript). `POST`, `PUT`, `PATCH`, `DELETE` requests must carry the `X-XSRF-TOKEN` header with the value of the `XSRF-TOKEN` cookie; an `Origin` header, if present, must be an allowed origin.\n\n**Scopes**\n- `authz.rbac.manage` (role `TENANT_ADMIN`): delegated administrator, only the tenant of their own session.\n- `authz.rbac.manageglobal` (role `GLOBAL_ADMIN`): every tenant; exclusively defines roles, creates tenants, activates and deactivates users.\n\n**Rules**\n- The permission catalog and the system roles (`system: true`) change only through migrations.\n- Permissions whose action ends in `global` exist only in `GLOBAL_ADMIN`; a delegated administrator neither assigns nor removes roles that contain them.\n- Nobody can change their own assignments or deactivate themselves.\n- Changes take effect at the next login of the users involved; for an immediate effect, revoke the sessions with `DELETE /bff/admin/users/{username}/sessions` (an authz-bff endpoint).\n- Every change is recorded in the audit log.\n\n**Errors**: `application/problem+json` (RFC 9457), `type` = `urn:problem:auth-service:<code>`: `tenant-out-of-scope`, `global-admin-required`, `global-role`, `self-modification`, `system-role`, `access-denied` (403); `unknown-role`, `unknown-permission`, `global-permission`, `invalid-pseudonym` (400); `not-found` (404); `version-mismatch`, `role-exists`, `role-assigned`, `tenant-exists`, `user-exists`, `pseudonym-exists`, `user-has-roles` (409).\n",
+    "title" : "ms-authz - RBAC administration API",
     "version" : "v1"
   },
   "servers" : [ {
     "url" : "http://localhost:8080",
-    "description" : "Applicazione con authz-bff"
+    "description" : "Application with authz-bff"
   } ],
   "security" : [ {
     "sessionCookie" : [ ]
@@ -58,8 +58,8 @@
             "description" : "OK"
           }
         },
-        "summary" : "Registro delle modifiche, piu' recenti prima (il delegato vede solo il proprio tenant)",
-        "tags" : [ "Amministrazione RBAC" ]
+        "summary" : "Change log, most recent first (a delegate sees only their own tenant)",
+        "tags" : [ "RBAC administration" ]
       }
     },
     "/api/v1/admin/permissions" : {
@@ -80,8 +80,8 @@
             "description" : "OK"
           }
         },
-        "summary" : "Catalogo dei permessi (sola lettura)",
-        "tags" : [ "Amministrazione RBAC" ]
+        "summary" : "Permission catalog (read-only)",
+        "tags" : [ "RBAC administration" ]
       }
     },
     "/api/v1/admin/roles" : {
@@ -102,8 +102,8 @@
             "description" : "OK"
           }
         },
-        "summary" : "Ruoli con i relativi permessi",
-        "tags" : [ "Amministrazione RBAC" ]
+        "summary" : "Roles with their permissions",
+        "tags" : [ "RBAC administration" ]
       },
       "post" : {
         "operationId" : "createRole",
@@ -129,8 +129,8 @@
             "description" : "Created"
           }
         },
-        "summary" : "Crea un ruolo (solo amministratore globale)",
-        "tags" : [ "Amministrazione RBAC" ]
+        "summary" : "Creates a role (global administrator only)",
+        "tags" : [ "RBAC administration" ]
       }
     },
     "/api/v1/admin/roles/{code}" : {
@@ -150,8 +150,8 @@
             "description" : "No Content"
           }
         },
-        "summary" : "Elimina un ruolo non assegnato e non di sistema (solo globale)",
-        "tags" : [ "Amministrazione RBAC" ]
+        "summary" : "Deletes an unassigned, non-system role (global only)",
+        "tags" : [ "RBAC administration" ]
       },
       "put" : {
         "operationId" : "updateRole",
@@ -186,8 +186,8 @@
             "description" : "OK"
           }
         },
-        "summary" : "Sostituisce descrizione e permessi di un ruolo non di sistema (solo globale, con version)",
-        "tags" : [ "Amministrazione RBAC" ]
+        "summary" : "Replaces description, permissions and base flag of a non-system role (global only, with version)",
+        "tags" : [ "RBAC administration" ]
       }
     },
     "/api/v1/admin/tenants" : {
@@ -208,8 +208,8 @@
             "description" : "OK"
           }
         },
-        "summary" : "Tenant gestibili dall'amministratore",
-        "tags" : [ "Amministrazione RBAC" ]
+        "summary" : "Tenants the administrator can manage",
+        "tags" : [ "RBAC administration" ]
       },
       "post" : {
         "operationId" : "createTenant",
@@ -235,8 +235,8 @@
             "description" : "Created"
           }
         },
-        "summary" : "Crea un tenant (solo amministratore globale)",
-        "tags" : [ "Amministrazione RBAC" ]
+        "summary" : "Creates a tenant (global administrator only)",
+        "tags" : [ "RBAC administration" ]
       }
     },
     "/api/v1/admin/tenants/{tenant}/users" : {
@@ -284,8 +284,8 @@
             "description" : "OK"
           }
         },
-        "summary" : "Utenti con almeno un ruolo sul tenant, ordinati per username",
-        "tags" : [ "Amministrazione RBAC" ]
+        "summary" : "Users with at least one role on the tenant, sorted by username",
+        "tags" : [ "RBAC administration" ]
       }
     },
     "/api/v1/admin/tenants/{tenant}/users/{username}/forget" : {
@@ -330,8 +330,8 @@
             "description" : "OK"
           }
         },
-        "summary" : "Pseudonimizza l'utente nell'audit del tenant (senza ruoli sul tenant); elimina l'utente se non ha piu' ruoli",
-        "tags" : [ "Amministrazione RBAC" ]
+        "summary" : "Pseudonymizes the user in the tenant's audit log (no roles left on the tenant); deletes the user if no roles are left",
+        "tags" : [ "RBAC administration" ]
       }
     },
     "/api/v1/admin/tenants/{tenant}/users/{username}/roles" : {
@@ -376,8 +376,8 @@
             "description" : "OK"
           }
         },
-        "summary" : "Sostituisce i ruoli dell'utente sul tenant (lista vuota = nessun ruolo)",
-        "tags" : [ "Amministrazione RBAC" ]
+        "summary" : "Replaces the user's roles on the tenant (empty list = no roles)",
+        "tags" : [ "RBAC administration" ]
       }
     },
     "/api/v1/admin/users" : {
@@ -405,8 +405,8 @@
             "description" : "Created"
           }
         },
-        "summary" : "Censisce un utente gia' presente nello IAM",
-        "tags" : [ "Amministrazione RBAC" ]
+        "summary" : "Registers a user that already exists in the IAM",
+        "tags" : [ "RBAC administration" ]
       }
     },
     "/api/v1/admin/users/{username}" : {
@@ -433,8 +433,8 @@
             "description" : "OK"
           }
         },
-        "summary" : "Utente con le assegnazioni visibili all'amministratore",
-        "tags" : [ "Amministrazione RBAC" ]
+        "summary" : "User with the assignments visible to the administrator",
+        "tags" : [ "RBAC administration" ]
       },
       "patch" : {
         "operationId" : "updateUser",
@@ -469,8 +469,8 @@
             "description" : "OK"
           }
         },
-        "summary" : "Attiva/disattiva o cambia email (solo globale, non su se stessi)",
-        "tags" : [ "Amministrazione RBAC" ]
+        "summary" : "Activates/deactivates or changes the email (global only, not on oneself)",
+        "tags" : [ "RBAC administration" ]
       }
     }
   },

@@ -13,8 +13,8 @@
     <artifactId>authz-bff</artifactId>
     <name>authz-bff</name>
     <description>
-        BFF incorporabile in un'applicazione Spring MVC: login OIDC, sessione Spring Session su Redis con cookie
-        HttpOnly, logout sullo IAM, revoca delle sessioni, controllo Origin e rate limiting. Ex bff-gateway.
+        BFF to embed in a Spring MVC application: OIDC login, Spring Session on Redis with an HttpOnly cookie,
+        logout on the IAM, session revocation, Origin check and rate limiting. Formerly bff-gateway.
     </description>
 
     <dependencies>
@@ -39,7 +39,7 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- BffRedisTest: Redis vero in un container (saltato senza Docker) -->
+        <!-- BffRedisTest: real Redis in a container (skipped without Docker) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-testcontainers</artifactId>

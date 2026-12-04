@@ -1,34 +1,34 @@
-# ms-authz — librerie BFF + autorizzazioni
+# ms-authz — BFF + authorization libraries
 
-Librerie **Spring Boot 4.1 / Java 25** da incorporare in un'applicazione (per esempio un monolite modulare) per
-avere login OIDC con il pattern BFF, sessione su Redis e RBAC per tenant. Conformi ai contratti `bff.yaml` e
-`authz.yaml` di **Quadrava**, quindi utilizzabili come back end di un front end Quadrava.
+**Spring Boot 4.1 / Java 25** libraries to embed in an application (for example a modular monolith) to get OIDC
+login with the BFF pattern, a session on Redis and per-tenant RBAC. They follow **Quadrava**'s `bff.yaml` and
+`authz.yaml` contracts, so they can serve as the back end of a Quadrava front end.
 
-| Modulo | Contenuto |
+| Module | Contents |
 |---|---|
-| `authz-session` | `SessionContext` salvato in una sessione **Spring Session Data Redis** standard; filtro e `SessionContextConfigurer` per Spring Security; interfaccia `AuthorizationResolver` |
-| `authz-rbac` | Modello RBAC su PostgreSQL, risoluzione in-process al login, API `/api/v1/admin/**`, migrazioni Flyway con history propria (`authz_schema_history`) |
-| `authz-bff` | Login OIDC, `/bff/login`, `/bff/user`, `/bff/tenant`, `/bff/role`, `/logout`, `/authz/capabilities`, `/authz/check`, revoca `/bff/admin/users/{username}/sessions`, CSRF, controllo `Origin`, rate limiting del login |
-| `examples/authz-demo-app` | Un solo deployable che assembla le tre librerie (non pubblicato) |
+| `authz-session` | `SessionContext` stored in a standard **Spring Session Data Redis** session; filter and `SessionContextConfigurer` for Spring Security; `AuthorizationResolver` interface |
+| `authz-rbac` | RBAC model on PostgreSQL, in-process resolution at login, `/api/v1/admin/**` API, Flyway migrations with their own history table (`authz_schema_history`) |
+| `authz-bff` | OIDC login, `/bff/login`, `/bff/user`, `/bff/tenant`, `/bff/role`, `/logout`, `/authz/capabilities`, `/authz/check`, `/authz/roles`, revocation via `/bff/admin/users/{username}/sessions`, CSRF, `Origin` check, login rate limiting |
+| `examples/authz-demo-app` | A single deployable that assembles the three libraries (not published) |
 
-Novità e modifiche per versione: [CHANGELOG.md](CHANGELOG.md).
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
-## Uso in un'applicazione
+## Using the libraries in an application
 
-Le release sono pubblicate su **GitHub Packages**. Maven richiede un token anche per i pacchetti pubblici: un
-personal access token (classic) con `read:packages` in `~/.m2/settings.xml`:
+Releases are published on **GitHub Packages**. Maven needs a token even for public packages: a personal access
+token (classic) with `read:packages` in `~/.m2/settings.xml`:
 
 ```xml
 <servers>
     <server>
         <id>github-authz</id>
-        <username>UTENTE_GITHUB</username>
-        <password>TOKEN_CON_READ_PACKAGES</password>
+        <username>GITHUB_USER</username>
+        <password>TOKEN_WITH_READ_PACKAGES</password>
     </server>
 </servers>
 ```
 
-Nel `pom.xml` dell'applicazione:
+In the application's `pom.xml`:
 
 ```xml
 <repositories>
@@ -41,204 +41,209 @@ Nel `pom.xml` dell'applicazione:
 <dependencies>
     <dependency>
         <groupId>com.logicwarez.authz</groupId>
-        <artifactId>authz-bff</artifactId>   <!-- porta con se' authz-session -->
+        <artifactId>authz-bff</artifactId>   <!-- brings authz-session along -->
         <version>2.8.0</version>
     </dependency>
     <dependency>
         <groupId>com.logicwarez.authz</groupId>
-        <artifactId>authz-rbac</artifactId>  <!-- facoltativo: RBAC su PostgreSQL -->
+        <artifactId>authz-rbac</artifactId>  <!-- optional: RBAC on PostgreSQL -->
         <version>2.8.0</version>
     </dependency>
 </dependencies>
 ```
 
-Le librerie sono compilate contro Spring Boot 4.1.2: l'applicazione deve usare la stessa linea 4.1.x.
-In GitHub Actions basta `secrets.GITHUB_TOKEN` (con `permissions: packages: read`) come password del server.
+The libraries are compiled against Spring Boot 4.1.2: the application must use the same 4.1.x line.
+In GitHub Actions, `secrets.GITHUB_TOKEN` (with `permissions: packages: read`) is enough as the server password.
 
-Sicurezza:
+Security:
 
 ```java
 http.with(BffConfigurer.bff(), Customizer.withDefaults())
     .authorizeHttpRequests(auth -> RbacAdminSecurity.adminApi(auth
             .requestMatchers(BffControllers.PUBLIC_PATHS).permitAll())
         .anyRequest().authenticated());
-// nelle API: @PreAuthorize("hasAuthority('tracker.issue.edit')"), @AuthenticationPrincipal SessionContext session
+// in the APIs: @PreAuthorize("hasAuthority('tracker.issue.edit')"), @AuthenticationPrincipal SessionContext session
 ```
 
-Configurazione completa in [examples/authz-demo-app/src/main/resources/application.yml](examples/authz-demo-app/src/main/resources/application.yml).
-Proprietà da non dimenticare:
+Full configuration in [examples/authz-demo-app/src/main/resources/application.yml](examples/authz-demo-app/src/main/resources/application.yml).
+Properties not to forget:
 
-- `spring.session.data.redis.repository-type: indexed` — senza, la revoca delle sessioni risponde `501`
-  (in Boot 4 le vecchie `spring.session.redis.*` sono ignorate);
-- `authz.bff.frontend.*` — home, pagina di errore del login, ritorno dopo il logout, origini delle applicazioni;
-- `server.forward-headers-strategy: framework` — **solo dietro un proxy fidato**, vedi sotto;
-- `spring.mvc.async.request-timeout: -1` — se l'applicazione apre stream di eventi, vedi sotto.
+- `spring.session.data.redis.repository-type: indexed`: without it, session revocation answers `501`
+  (in Boot 4 the old `spring.session.redis.*` properties are ignored);
+- `authz.bff.frontend.*`: home page, login error page, return page after logout, application origins;
+- `server.forward-headers-strategy: framework`: **only behind a trusted proxy**, see below;
+- `spring.mvc.async.request-timeout: -1`: if the application opens event streams, see below.
 
-Un'applicazione senza `authz-rbac` fornisce un proprio bean `AuthorizationResolver`.
+An application without `authz-rbac` provides its own `AuthorizationResolver` bean.
 
-## Contratto con il front end (Quadrava `bff.yaml` 0.3.0, `authz.yaml` 0.1.0)
+## Contract with the front end (Quadrava `bff.yaml` 0.3.0, `authz.yaml` 0.1.0)
 
-Verificato con il kit di Quadrava, 13 controlli su 13, anche con un login reale su Keycloak:
+Checked with Quadrava's kit, 13 checks out of 13, also with a real login on Keycloak:
 
 ```bash
 npm run conformance:bff -- --bff http://localhost:8080 --return http://localhost:4200/ --cookie "SESSION_ID=..."
 ```
 
-| Chiamata | Risposta |
+| Call | Response |
 |---|---|
-| `GET /bff/login?return=<pagina>[&tenant=<id>]` | `302` allo IAM, poi alla pagina. `return` deve avere un'origine delle applicazioni (`authz.bff.frontend.allowed-origins` o l'origine pubblica del BFF), altrimenti `400` Problem. Con una sessione già aperta: `302` subito alla pagina |
-| `GET /bff/user` | `{username, name, email, roles, tenants: [{id, label}], currentTenant, operationalRoles: [{id, label}], currentRole}`; i campi dei tenant e dei ruoli operativi solo se l'utente ne ha; `401` senza sessione |
-| `POST /bff/tenant` `{"tenant": "<id>"}` | `204`; `404` Problem se il tenant non è offerto all'utente; `400` se manca |
-| `POST /bff/role` `{"role": "<id>"}` | `204` con la nuova `X-Permissions-Version`; `404` Problem se il ruolo non è uno dei ruoli operativi dell'utente; `400` se il corpo non è esattamente quello |
-| `POST /logout` | `200 {"redirect": "<logout sullo IAM>"}`: la pagina naviga lì per chiudere anche l'SSO |
-| `GET /authz/capabilities?app=<app>` | `{permissions, version}` e header `X-Permissions-Version`; `400` senza `app` |
-| `POST /authz/check` `{"checks": [{permission, resource?}]}` | `{results: [{permission, resource?, allowed}]}`; massimo 200 controlli |
+| `GET /bff/login?return=<page>[&tenant=<id>]` | `302` to the IAM, then to the page. `return` must have one of the application origins (`authz.bff.frontend.allowed-origins` or the BFF's public origin), otherwise `400` Problem. With a session already open: `302` straight to the page |
+| `GET /bff/user` | `{username, name, email, roles, tenants: [{id, label}], currentTenant, operationalRoles: [{id, label}], currentRole}`; the tenant and operational-role fields only if the user has any; `401` without a session |
+| `POST /bff/tenant` `{"tenant": "<id>"}` | `204`; `404` Problem if the tenant is not offered to the user; `400` if missing |
+| `POST /bff/role` `{"role": "<id>"}` | `204` with the new `X-Permissions-Version`; `404` Problem if the role is not one of the user's operational roles; `400` if the body is not exactly that |
+| `POST /logout` | `200 {"redirect": "<logout on the IAM>"}`: the page navigates there to end the SSO session too |
+| `GET /authz/capabilities?app=<app>` | `{permissions, version}` and the `X-Permissions-Version` header; `400` without `app` |
+| `POST /authz/check` `{"checks": [{permission, resource?}]}` | `{results: [{permission, resource?, allowed}]}`; at most 200 checks |
+| `GET /authz/roles?app=<app>` | `[{id, label, base}]`: the user's roles on the session's tenant, base roles first, then operational ones (`authz.yaml` 0.2.0); `404` Problem without operational roles; `400` without `app` |
 
-Regole di ogni chiamata:
+Rules for every call:
 
-- **Sessione assente o scaduta**: `401`, mai redirect.
-- **CSRF**: cookie `XSRF-TOKEN` (non `HttpOnly`) già nella prima risposta; ogni `POST`, `PUT`, `PATCH`, `DELETE`
-  deve rimandarlo nell'header `X-XSRF-TOKEN`, altrimenti `403`. In più, un header `Origin` presente ma estraneo
-  alle applicazioni dà `403`.
-- **`X-Permissions-Version`** su ogni risposta autenticata: cambia quando cambiano i permessi della sessione
-  (per esempio dopo un cambio di tenant o di ruolo operativo).
-- **Permessi** nel formato `dominio.risorsa.azione`, minuscolo (`tracker.issue.edit`). Lo schema RBAC lo impone
-  con un vincolo (`ck_permission_code_format`); i permessi che finiscono in `global` sono riservati al ruolo di
-  sistema `GLOBAL_ADMIN`.
-- **Tenant**: al login l'utente entra sull'ultimo tenant usato (`app_user.last_tenant_id`), altrimenti sul primo
-  in ordine di codice; non viene mai chiesto. L'etichetta mostrata è la descrizione del tenant (`tenant.description`).
-- **Ruoli operativi** (parte facoltativa di `bff.yaml` 0.6.0, ADR-28 di Quadrava): per la separazione dei compiti
-  l'utente lavora con un ruolo alla volta. Un ruolo con `app_role.is_base = TRUE` (il valore predefinito: tutti i ruoli
-  esistenti) vale sempre; quelli con `FALSE` sono operativi e se ne attiva uno solo. I permessi della sessione sono
-  quelli dei ruoli di base più quello attivo; senza ruoli operativi, quelli di tutti i ruoli, come prima. Al login
-  l'utente entra sull'ultimo ruolo usato (`app_user.last_role_code`), altrimenti sul primo in ordine di codice; non
-  viene mai chiesto. Si cambia con `POST /bff/role`, e il cambio di tenant tiene il ruolo se l'utente lo ha anche lì.
-  L'etichetta è la descrizione del ruolo. Un `role` mandato dalla pagina a `/authz/*` è ignorato. Le richieste con
-  un token non hanno un ruolo attivo: hanno i permessi di tutti i ruoli.
-- **`X-Active-Role`**: per l'applicazione l'header è il ruolo attivo della sessione, mai quello mandato dalla pagina
-  (assente senza ruolo e per le richieste con un token). Con il token relay va inoltrato ai servizi insieme al token,
-  perché quelli che applicano la separazione dei compiti autorizzano con i ruoli di base più quel ruolo.
-- **Stream di eventi** (data source `live` di Quadrava): con BFF e API nello stesso processo non c'è un proxy da
-  configurare. L'API risponde `text/event-stream` (per esempio `SseEmitter` con timeout `0`) e
-  `spring.mvc.async.request-timeout: -1` toglie il limite di durata; davanti, nessun proxy deve fare buffering.
-- **Dietro un proxy** (per esempio l'immagine runtime di Quadrava con `QUADRAVA_BFF_URL`):
-  `server.forward-headers-strategy: framework` fa usare `X-Forwarded-Host` e `X-Forwarded-Proto` al callback del
-  login (`{baseUrl}`) e alla verifica di `return`. Va attivato solo se il proxy è fidato e sovrascrive quegli
-  header: altrimenti un client potrebbe falsificarli (anche l'IP del rate limiting viene da `X-Forwarded-For`).
+- **Missing or expired session**: `401`, never a redirect.
+- **CSRF**: `XSRF-TOKEN` cookie (not `HttpOnly`) already in the first response; every `POST`, `PUT`, `PATCH`,
+  `DELETE` must send it back in the `X-XSRF-TOKEN` header, otherwise `403`. In addition, an `Origin` header that is
+  present but foreign to the applications gives `403`.
+- **`X-Permissions-Version`** on every authenticated response: it changes when the session's permissions change
+  (for example after switching tenant or operational role).
+- **Permissions** in the `domain.resource.action` format, lower case (`tracker.issue.edit`). The RBAC schema enforces
+  it with a constraint (`ck_permission_code_format`); permissions ending in `global` are reserved for the
+  `GLOBAL_ADMIN` system role.
+- **Tenant**: at login the user enters the last tenant used (`app_user.last_tenant_id`), otherwise the first by code;
+  the user is never asked. The label shown is the tenant's description (`tenant.description`).
+- **Operational roles** (optional part of `bff.yaml` 0.6.0, Quadrava's ADR-28): for separation of duties the user
+  works with one role at a time. A role with `app_role.is_base = TRUE` (the default: every pre-existing role) always
+  applies; those with `FALSE` are operational, and only one is active. The session's permissions are those of the
+  base roles plus the active one; without operational roles, those of all roles, as before. At login the user enters
+  the last role used (`app_user.last_role_code`), otherwise the first by code; the user is never asked. It is
+  switched with `POST /bff/role`, and a tenant switch keeps the role if the user has it there too. The label is the
+  role's description. A `role` sent by the page to `/authz/*` is ignored. Requests with a token have no active
+  role: they get the permissions of all roles.
+- **`X-Active-Role`**: for the application, the header is the session's active role, never the one sent by the page
+  (absent without a role and for requests with a token). With the token relay it must be forwarded to the services
+  together with the token, because those that enforce separation of duties authorize with the base roles plus that
+  role.
+- **Event streams** (Quadrava's `live` data source): with BFF and APIs in the same process there is no proxy to
+  configure. The API answers `text/event-stream` (for example `SseEmitter` with timeout `0`) and
+  `spring.mvc.async.request-timeout: -1` removes the duration limit; no proxy in front must buffer.
+- **Behind a proxy** (for example Quadrava's runtime image with `QUADRAVA_BFF_URL`):
+  `server.forward-headers-strategy: framework` makes the login callback (`{baseUrl}`) and the `return` check use
+  `X-Forwarded-Host` and `X-Forwarded-Proto`. Enable it only if the proxy is trusted and overwrites those headers:
+  otherwise a client could forge them (the rate-limiting IP also comes from `X-Forwarded-For`).
 
-Errori del login → redirect a `authz.bff.frontend.login-failure-url?error=access_denied|auth_service_unavailable|login_failed`
-(`tenant_selection_required` solo con un `AuthorizationResolver` applicativo che lo richiede).
+Login errors → redirect to `authz.bff.frontend.login-failure-url?error=access_denied|auth_service_unavailable|login_failed`
+(`tenant_selection_required` only with an application `AuthorizationResolver` that asks for it).
 
-## Amministrazione di ruoli e permessi
+## Administration of roles and permissions
 
-API `/api/v1/admin/**` di `authz-rbac`, descritta in [docs/authz-admin-openapi-spec.json](docs/authz-admin-openapi-spec.json).
-Tutte le chiamate passano dal BFF con il cookie di sessione; le scritture vogliono l'header `X-XSRF-TOKEN`.
+`/api/v1/admin/**` API of `authz-rbac`, described in [docs/authz-admin-openapi-spec.json](docs/authz-admin-openapi-spec.json).
+All calls go through the BFF with the session cookie; writes need the `X-XSRF-TOKEN` header.
 
-La definizione è generata da springdoc sul controller e verificata dal build (`AdminOpenApiTest`): se il controller
-cambia e il file no, `mvn verify` fallisce. Per rigenerarla:
+The definition is generated by springdoc from the controller and checked by the build (`AdminOpenApiTest`): if the
+controller changes and the file does not, `mvn verify` fails. To regenerate it:
 
 ```bash
 mvn -pl authz-rbac -am test -Dtest=AdminOpenApiTest -Dsurefire.failIfNoSpecifiedTests=false -Dopenapi.update=true
 ```
 
-springdoc è solo una dipendenza di test: le applicazioni che vogliono anche `/v3/api-docs` lo aggiungono loro.
+springdoc is only a test dependency: applications that also want `/v3/api-docs` add it themselves.
 
-| Chi | Permesso | Può |
+| Who | Permission | Can |
 |---|---|---|
-| Amministratore delegato (`TENANT_ADMIN`) | `authz.rbac.manage`, `authz.session.revoke` | censire utenti, assegnare/togliere ruoli e revocare sessioni **solo nel tenant della propria sessione**, leggere l'audit del proprio tenant |
-| Amministratore globale (`GLOBAL_ADMIN`) | `authz.rbac.manageglobal`, `authz.session.revokeglobal` (+ i precedenti) | tutto su tutti i tenant, più definire ruoli, creare tenant, attivare/disattivare utenti |
+| Delegated administrator (`TENANT_ADMIN`) | `authz.rbac.manage`, `authz.session.revoke` | register users, assign/remove roles and revoke sessions **only in the tenant of their own session**, read the audit log of their own tenant |
+| Global administrator (`GLOBAL_ADMIN`) | `authz.rbac.manageglobal`, `authz.session.revokeglobal` (+ the above) | everything on every tenant, plus defining roles, creating tenants, activating/deactivating users |
 
-- Il catalogo dei permessi e i ruoli di sistema si modificano solo con le migrazioni Flyway.
-- Nessuno può modificare la propria utenza; i ruoli con permessi `...global` li gestisce solo il globale.
-- Le modifiche valgono **dal login successivo** dell'utente (o dal cambio di tenant). Per un effetto immediato:
+- The permission catalog and the system roles change only through Flyway migrations.
+- Nobody can change their own account; roles with `...global` permissions are managed only by the global
+  administrator.
+- A role's `base` flag (`RoleView`, `RoleCreateRequest`, `RoleUpdateRequest`) says whether it is a base role or an
+  operational one; absent on creation: base role; absent on update: unchanged.
+- Changes take effect **from the user's next login** (or tenant switch). For an immediate effect:
   `DELETE /bff/admin/users/{username}/sessions`.
-- Ogni modifica è registrata in `rbac_audit` (chi, quando, stato prima e dopo).
-- Primo amministratore globale in produzione: SQL una tantum, commento in fondo a `V2__rbac_administration.sql`.
+- Every change is recorded in `rbac_audit` (who, when, state before and after).
+- First global administrator in production: one-off SQL, in the comment at the end of `V2__rbac_administration.sql`.
 
-### Pseudonimizzazione di un utente (GDPR, ASVS 8.3.2)
+### Pseudonymizing a user (GDPR, ASVS 8.3.2)
 
-`POST /api/v1/admin/tenants/{tenant}/users/{username}/forget` con `{"pseudonym": "..."}`, o da codice
-`RbacAdminService.forgetUser(actor, tenant, username, pseudonym)`. Le regole sono quelle di `replaceUserRoles`
-(tenant dell'amministratore, mai se stessi), e l'utente non deve avere più ruoli sul tenant. Si tolgono prima con
-`replaceUserRoles` e una lista vuota, nella stessa transazione. Cosa fa:
+`POST /api/v1/admin/tenants/{tenant}/users/{username}/forget` with `{"pseudonym": "..."}`, or from code
+`RbacAdminService.forgetUser(actor, tenant, username, pseudonym)`. The rules are those of `replaceUserRoles` (the
+administrator's tenant, never oneself), and the user must have no roles left on the tenant. Remove them first with
+`replaceUserRoles` and an empty list, in the same transaction. What it does:
 
-- Nelle voci di `rbac_audit` del tenant il nome diventa lo pseudonimo, sia in autore e oggetto sia in ogni valore
-  JSON uguale al nome (anche dentro liste e oggetti).
-- Se l'utente non ha più ruoli su nessun tenant, la riga `app_user` viene eliminata insieme ai token personali, e il
-  nome sparisce anche dalle voci senza tenant (token, attivazione). Un amministratore delegato non elimina un utente
-  che il globale ha disattivato: la riga resta e la risposta ha `userDeleted: false`.
-- Scrive una voce `USER_FORGOTTEN` che nomina solo lo pseudonimo.
+- In the tenant's `rbac_audit` entries the name becomes the pseudonym, both as actor and target and in every JSON
+  value equal to the name (also inside lists and objects).
+- If the user has no role left on any tenant, the `app_user` row is deleted together with the personal tokens, and
+  the name also disappears from the entries without a tenant (tokens, activation). A delegated administrator does not
+  delete a user deactivated by the global administrator: the row stays and the response has `userDeleted: false`.
+- It writes a `USER_FORGOTTEN` entry that names only the pseudonym.
 
-La risposta è `{"pseudonym", "tenant", "auditEntries", "userDeleted"}`. La chiamata si può ripetere: con l'utente
-già eliminato aggiorna solo l'audit del tenant. `findUser(actor, username)` restituisce un `Optional` e non lancia
-eccezioni, quindi dentro la transazione del chiamante non la segna rollback-only.
+The response is `{"pseudonym", "tenant", "auditEntries", "userDeleted"}`. The call can be repeated: once the user
+is deleted it only updates the tenant's audit log. `findUser(actor, username)` returns an `Optional` and throws no
+exception, so it does not mark the caller's transaction rollback-only.
 
-### Revoca delle sessioni
+### Session revocation
 
-`DELETE /bff/admin/users/{username}/sessions` chiude subito le sessioni di un utente: con `authz.session.revoke`
-solo quelle aperte sul tenant dell'amministratore, con `authz.session.revokeglobal` tutte.
+`DELETE /bff/admin/users/{username}/sessions` immediately ends a user's sessions: with `authz.session.revoke` only
+those open on the administrator's tenant, with `authz.session.revokeglobal` all of them.
 
-| Esito | Significato |
+| Result | Meaning |
 |---|---|
-| `200` | `{"username": "...", "tenant_id": "TENANT_A" \| null, "revoked_sessions": 2}`; `tenant_id` è `null` per la revoca globale |
-| `400` | `username` non valido (`^[A-Za-z0-9._@-]{1,150}$`) |
-| `401` | sessione dell'amministratore assente o scaduta |
-| `403` | permesso mancante, token CSRF mancante o `Origin` estranea |
-| `501` | Spring Session non configurato con `repository-type: indexed` |
+| `200` | `{"username": "...", "tenant_id": "TENANT_A" \| null, "revoked_sessions": 2}`; `tenant_id` is `null` for a global revocation |
+| `400` | invalid `username` (`^[A-Za-z0-9._@-]{1,150}$`) |
+| `401` | the administrator's session is missing or expired |
+| `403` | missing permission, missing CSRF token or foreign `Origin` |
+| `501` | Spring Session not configured with `repository-type: indexed` |
 
-`GET /bff/admin/users/{username}/sessions` le elenca, con gli stessi permessi e lo stesso filtro sul tenant
-(stesso formato di `GET /bff/sessions`, `current` sempre `false`).
+`GET /bff/admin/users/{username}/sessions` lists them, with the same permissions and the same tenant filter (same
+format as `GET /bff/sessions`, `current` always `false`).
 
-### Sessioni dell'utente
+### The user's sessions
 
-L'utente collegato vede e chiude le proprie sessioni (con il cookie di sessione; le scritture vogliono
-`X-XSRF-TOKEN`). Serve `repository-type: indexed`, altrimenti `501`.
+The signed-in user sees and ends their own sessions (with the session cookie; writes need `X-XSRF-TOKEN`). Requires
+`repository-type: indexed`, otherwise `501`.
 
-| Chiamata | Risposta |
+| Call | Response |
 |---|---|
-| `GET /bff/sessions` | `[{id, createdAt, lastAccessedAt, ipAddress, userAgent, tenant, current}]`, ultimo accesso più recente prima |
-| `DELETE /bff/sessions/{id}` | `204`; anche la sessione corrente (come un logout senza uscire dallo IAM); `404` se non è dell'utente |
-| `DELETE /bff/sessions` | `204`: chiude tutte le sessioni dell'utente tranne quella della richiesta |
+| `GET /bff/sessions` | `[{id, createdAt, lastAccessedAt, ipAddress, userAgent, tenant, current}]`, most recent access first |
+| `DELETE /bff/sessions/{id}` | `204`; the current session too (like a logout without leaving the IAM); `404` if it is not the user's |
+| `DELETE /bff/sessions` | `204`: ends all the user's sessions except the one making the request |
 
-`id` è un hash dell'identificativo della sessione: non è il valore del cookie e non permette di usarla.
-IP (dietro un proxy, con `server.forward-headers-strategy`) e user agent sono quelli del login; le sessioni
-aperte prima della 2.3.0 li hanno vuoti.
+`id` is a hash of the session identifier: it is not the cookie value and cannot be used to take over the session.
+IP (behind a proxy, with `server.forward-headers-strategy`) and user agent are those of the login; sessions opened
+before 2.3.0 have them empty.
 
 ### Back-channel logout (OIDC)
 
 ```yaml
-authz.bff.backchannel-logout.enabled: true   # serve Redis con repository-type: indexed
+authz.bff.backchannel-logout.enabled: true   # needs Redis with repository-type: indexed
 ```
 
-Lo IAM chiama `POST /bff/backchannel-logout` (`logout_token` in un form, senza cookie né CSRF; è in
-`BffControllers.PUBLIC_PATHS`) quando una sua sessione finisce, e il BFF chiude le sessioni collegate: quelle con
-lo stesso `sid`, o tutte quelle del `sub` se il token non ha `sid`. Il logout token è verificato con le chiavi
-(`jwk-set-uri`), l'emittente e il client della registrazione OIDC del login: firma, `aud`, scadenza, evento
-`http://schemas.openid.net/event/backchannel-logout`, `jti` usato una volta sola, niente `nonce`. Risposte: `200`;
-`400 {"error": "invalid_request"}` per un token non valido.
+The IAM calls `POST /bff/backchannel-logout` (`logout_token` in a form, without cookie or CSRF; it is in
+`BffControllers.PUBLIC_PATHS`) when one of its sessions ends, and the BFF ends the linked sessions: those with the
+same `sid`, or all those of the `sub` if the token has no `sid`. The logout token is verified with the keys
+(`jwk-set-uri`), issuer and client of the login's OIDC registration: signature, `aud`, expiry, the
+`http://schemas.openid.net/event/backchannel-logout` event, `jti` used only once, no `nonce`. Responses: `200`;
+`400 {"error": "invalid_request"}` for an invalid token.
 
-Keycloak, client del BFF (nel realm di sviluppo `keycloak/import/enterprise-realm.json` è già così, per l'app
-demo su `8080`):
+Keycloak, the BFF's client (the development realm `keycloak/import/enterprise-realm.json` is already set up this
+way, for the demo app on `8080`):
 
-- *Backchannel logout URL*: `https://<bff>/bff/backchannel-logout` (raggiungibile da Keycloak: da un container
-  verso l'host, `host.docker.internal`);
-- *Backchannel logout session required*: on (mette `sid` nei token: si chiude solo la sessione uscita);
+- *Backchannel logout URL*: `https://<bff>/bff/backchannel-logout` (reachable from Keycloak: from a container to the
+  host, `host.docker.internal`);
+- *Backchannel logout session required*: on (puts `sid` in the tokens: only the session that logged out is ended);
 - *Front channel logout*: off.
 
-Con questa configurazione chiudono anche le sessioni del BFF: il logout da un'altra applicazione del realm,
-*Sign out* di un utente o di una sessione nella console di amministrazione, *Sign out all devices* nell'account
-console e il cambio della password con *Sign out from other devices* (azione richiesta *Update Password*).
-Per chiudere tutto a ogni cambio di password senza lasciare la scelta all'utente, un listener di eventi di
-Keycloak (`UPDATE_PASSWORD`) che chiude le sessioni dell'utente.
+With this configuration the BFF's sessions also end on: logout from another application of the realm, *Sign out* of
+a user or a session in the admin console, *Sign out all devices* in the account console, and a password change with
+*Sign out from other devices* (required action *Update Password*). To end everything on every password change
+without leaving the choice to the user, add a Keycloak event listener (`UPDATE_PASSWORD`) that ends the user's
+sessions.
 
-## Funzioni facoltative
+## Optional features
 
-Tutte spente se non configurate.
+All off unless configured.
 
-### Permessi dell'applicazione
+### Application permissions
 
-Un bean `PermissionContributor` aggiunge permessi che l'RBAC non conosce (per esempio i ruoli di un progetto) e può
-decidere i controlli su una risorsa:
+A `PermissionContributor` bean adds permissions the RBAC does not know about (for example a project's roles) and can
+decide checks on a resource:
 
 ```java
 @Bean
@@ -247,36 +252,35 @@ PermissionContributor projectRoles(ProjectMembers members) {
         public Collection<String> permissions(SessionContext s) { return members.permissionsOf(s.username()); }
         public Optional<Boolean> check(SessionContext s, String permission, Resource r) {
             return r.type().equals("project") ? Optional.of(members.allows(s.username(), r.id(), permission))
-                                              : Optional.empty();   // decide l'insieme dei permessi
+                                              : Optional.empty();   // the permission set decides
         }
     };
 }
 ```
 
-`/authz/capabilities`, `/authz/check` e `X-Permissions-Version` usano l'insieme effettivo (sessione + contributor).
-`@PreAuthorize` vede solo i permessi della sessione: nei servizi si usa `EffectivePermissions`.
+`/authz/capabilities`, `/authz/check` and `X-Permissions-Version` use the effective set (session + contributors).
+`@PreAuthorize` sees only the session's permissions: in services, use `EffectivePermissions`.
 
-### Login recente prima delle azioni sensibili
+### Recent login before sensitive actions
 
 ```yaml
 authz.bff.recent-login:
   max-age: 15m
-  paths:                       # spento con l'elenco vuoto; il metodo davanti è facoltativo
+  paths:                       # off with an empty list; the method in front is optional
     - /api/v1/admin/**
     - /api/admin/**
     - POST /api/me/tokens
 ```
 
-Sui percorsi indicati, una sessione autenticata sullo IAM da più di `max-age` riceve `401` con il Problem
+On the listed paths, a session authenticated on the IAM more than `max-age` ago gets `401` with the Problem
 `{"type": "urn:problem:authz:recent-login-required", "title": "Recent login required", "status": 401,
-"maxAge": 900}`; la sessione resta valida per il resto. La pagina rimanda allora a
-`/bff/login?return=<pagina>&max_age=<secondi>` (anche con la sessione aperta si passa dallo IAM): lo IAM chiede di
-nuovo le credenziali se la sua autenticazione è più vecchia (`max_age=0`: sempre) e al ritorno la sessione ha il
-nuovo momento dell'autenticazione. Il momento è il claim `auth_time` dell'ID token (il login, se manca); le sessioni
-aperte prima della 2.4.0 non lo hanno e contano come vecchie. Vale per le sessioni del browser: le richieste con un
-token non sono controllate.
+"maxAge": 900}`; the session stays valid for everything else. The page then sends the user to
+`/bff/login?return=<page>&max_age=<seconds>` (it goes through the IAM even with the session open): the IAM asks for
+the credentials again if its authentication is older (`max_age=0`: always), and on return the session has the new
+authentication time. The time is the ID token's `auth_time` claim (the login time, if missing); sessions opened
+before 2.4.0 don't have it and count as old. It applies to browser sessions: requests with a token are not checked.
 
-### Limite di frequenza delle sessioni
+### Session rate limit
 
 ```yaml
 authz.bff.session-rate-limit:
@@ -284,145 +288,143 @@ authz.bff.session-rate-limit:
   # paths: ["/api/**"]   max-requests: 600   window: 1m   redis-key-prefix: "authz:ratelimit:session:"
 ```
 
-Limite per utente (tutte le sue sessioni insieme) sulle richieste delle sessioni del browser, contato su Redis:
-oltre il massimo `429` con `Retry-After`. `/bff/**` resta fuori; le richieste con un token hanno il loro limite
-(`authz.bff.bearer.rate-limit`). Senza Redis, o con Redis non raggiungibile, non limita.
+A per-user limit (all their sessions together) on requests from browser sessions, counted on Redis: above the
+maximum, `429` with `Retry-After`. `/bff/**` is excluded; requests with a token have their own limit
+(`authz.bff.bearer.rate-limit`). Without Redis, or with Redis unreachable, nothing is limited.
 
-### Token relay verso servizi separati
+### Token relay to separate services
 
 ```yaml
 authz.bff.token-relay:
   enabled: true
-  # clock-skew: 60s      # rinnova l'access token che scade entro questo tempo
+  # clock-skew: 60s      # refreshes an access token that expires within this time
 ```
 
-Di norma il BFF elimina access e refresh token subito dopo il login. Con il relay li lascia nella sessione (Redis),
-per inoltrare le richieste a servizi separati che verificano il token dell'utente:
+Normally the BFF drops the access and refresh tokens right after login. With the relay it keeps them in the session
+(Redis), to forward requests to separate services that verify the user's token:
 
 ```java
-// in un filtro o controller dell'applicazione, dopo la catena di sicurezza
+// in an application filter or controller, after the security chain
 Optional<String> token = sessionAccessTokens.forRequest(request, response);
 if (token.isEmpty()) { response.setStatus(401); return; }
 forwarded.header("Authorization", "Bearer " + token.get());
 ```
 
-- Il token scaduto (o in scadenza) si rinnova con il refresh token e il nuovo viene salvato nella sessione.
-- Vuoto senza una sessione del browser (anche per le richieste con un token), per le sessioni aperte prima di
-  attivare il relay e quando il rinnovo fallisce: refresh token scaduto o revocato → il client viene tolto e serve
-  un nuovo login; IAM non raggiungibile → il client resta e un tentativo successivo può riuscire.
-- I token finiscono con la sessione: logout, revoca, back-channel logout, scadenza.
-- La sessione su Redis contiene i token: Redis va protetto (rete privata, autenticazione, TLS) come un archivio di
-  credenziali. Con la rotazione dei refresh token di Keycloak (*Revoke Refresh Token* attivo) due rinnovi
-  contemporanei della stessa sessione possono far fallire il secondo: meglio lasciarla spenta (predefinito) o
-  ammettere un riuso (*Refresh Token Max Reuse*).
-- Inoltrando la risposta di un servizio, non copiarne l'header `X-Permissions-Version`: lo imposta il BFF sulla
-  sessione del front end e quello del servizio lo sovrascriverebbe.
+- An expired (or expiring) token is refreshed with the refresh token, and the new one is saved in the session.
+- Empty without a browser session (also for requests with a token), for sessions opened before the relay was
+  enabled, and when the refresh fails: refresh token expired or revoked → the client is removed and a new login is
+  needed; IAM unreachable → the client stays and a later attempt can succeed.
+- The tokens end with the session: logout, revocation, back-channel logout, expiry.
+- The session on Redis holds the tokens: protect Redis (private network, authentication, TLS) like a credential
+  store. With Keycloak's refresh-token rotation (*Revoke Refresh Token* on), two concurrent refreshes of the same
+  session can make the second fail: better leave it off (the default) or allow reuse (*Refresh Token Max Reuse*).
+- When forwarding a service's response, don't copy its `X-Permissions-Version` header: the BFF sets it for the front
+  end's session, and the service's one would overwrite it.
 
-### Schema dedicato
+### Dedicated schema
 
-`authz.rbac.schema: authz` — tabelle e history delle migrazioni nello schema `authz` (creato se manca), query della
-libreria qualificate; utile quando l'applicazione ha le sue migrazioni Flyway nello schema `public`.
+`authz.rbac.schema: authz`: tables and migration history in the `authz` schema (created if missing), with the
+library's queries qualified; useful when the application keeps its own Flyway migrations in the `public` schema.
 
-### Accesso con token (script, CI, service account)
+### Token access (scripts, CI, service accounts)
 
 ```yaml
 authz.bff.bearer:
   enabled: true
-  paths: ["/api/**"]          # solo qui il bearer è accettato
-  allowed-clients: [cli-tools] # claim azp ammessi; vuoto = tutti i client del realm
-  # issuer-uri: ...            # predefinito: issuer della registrazione OIDC
+  paths: ["/api/**"]          # the bearer is accepted only here
+  allowed-clients: [cli-tools] # allowed azp claims; empty = all clients of the realm
+  # issuer-uri: ...            # default: issuer of the OIDC registration
   # tenant-header: X-Tenant
   # rate-limit: {max-requests: 600, window: 1m}
 ```
 
-Il token è un access token dello IAM (`preferred_username` deve esistere come utente RBAC attivo; per un service
-account di Keycloak è `service-account-<client>`) o un token personale `pat_…`. Il tenant viene da `X-Tenant`,
-altrimenti è l'ultimo usato dall'utente. Nessuna sessione, niente CSRF; cookie e token insieme danno `400`.
-Esiti: `401` token non valido o scaduto, `403` utente o tenant non autorizzato, `429` oltre il limite per utente
-(contato su Redis; senza Redis il limite non si applica). Nel codice l'`Authentication` è un `TokenAuthentication`.
+The token is an IAM access token (`preferred_username` must exist as an active RBAC user; for a Keycloak service
+account it is `service-account-<client>`) or a `pat_…` personal token. The tenant comes from `X-Tenant`, otherwise
+it is the last one the user used. No session, no CSRF; cookie and token together give `400`. Results: `401` invalid
+or expired token, `403` user or tenant not authorized, `429` above the per-user limit (counted on Redis; without
+Redis the limit does not apply). In code, the `Authentication` is a `TokenAuthentication`.
 
-### Directory del tenant
+### Tenant directory
 
-`TenantDirectory` (bean di `authz-rbac`) cerca gli utenti attivi con un ruolo sul tenant, per selettori e menzioni.
-Con `authz.rbac.directory.permission: tracker.user.read` c'è anche `GET /api/v1/directory/users?q=mar&limit=20`
-→ `[{username, email}]` sul tenant della sessione (`403` senza il permesso).
+`TenantDirectory` (an `authz-rbac` bean) finds the active users with a role on the tenant, for pickers and mentions.
+With `authz.rbac.directory.permission: tracker.user.read` there is also `GET /api/v1/directory/users?q=mar&limit=20`
+→ `[{username, email}]` on the session's tenant (`403` without the permission).
 
-### Token di accesso personali
+### Personal access tokens
 
 `authz.rbac.tokens.enabled: true` (`max-per-user: 20`, `max-days: 366`):
 
-| Chiamata | Risposta |
+| Call | Response |
 |---|---|
-| `GET /api/v1/tokens` | token non revocati dell'utente: `{id, name, hint, createdAt, expiresAt, lastUsedAt}` |
-| `POST /api/v1/tokens` `{"name": "CI", "expiresInDays": 90}` | `201` con `token` in chiaro, l'unica volta; `409` oltre il massimo |
-| `DELETE /api/v1/tokens/{id}` | `204`; `404` se non è un token dell'utente |
+| `GET /api/v1/tokens` | the user's non-revoked tokens: `{id, name, hint, createdAt, expiresAt, lastUsedAt}` |
+| `POST /api/v1/tokens` `{"name": "CI", "expiresInDays": 90}` | `201` with `token` in clear text, the only time; `409` above the maximum |
+| `DELETE /api/v1/tokens/{id}` | `204`; `404` if it is not one of the user's tokens |
 
-Si gestiscono solo da una sessione del browser (`403` con un token). Nel database c'è solo lo SHA-256.
+They can only be managed from a browser session (`403` with a token). The database holds only the SHA-256.
 
-## Sviluppo e avvio locale
+## Development and running locally
 
 ```bash
-cp .env.example .env   # poi sostituire i segnaposto
-docker compose up -d   # PostgreSQL 17, Redis 7.4, Keycloak 26 (realm "enterprise" importato)
-mvn install            # build e test di librerie ed esempio
+cp .env.example .env   # then replace the placeholders
+docker compose up -d   # PostgreSQL 17, Redis 7.4, Keycloak 26 ("enterprise" realm imported)
+mvn install            # build and test the libraries and the example
 ```
 
-I test di integrazione avviano con Testcontainers un PostgreSQL 17 (`RbacPostgresTest`: migrazioni, risoluzione al
-login, regole dell'amministrazione, audit) e un Redis 7.4 (`BffRedisTest`: sessione indicizzata, revoca, sessioni
-di un'altra versione). Richiedono Docker in esecuzione; senza Docker vengono saltati e gli altri test girano lo stesso.
+The integration tests start a PostgreSQL 17 with Testcontainers (`RbacPostgresTest`: migrations, resolution at
+login, administration rules, audit) and a Redis 7.4 (`BffRedisTest`: indexed session, revocation, sessions from
+another version). They need Docker running; without Docker they are skipped and the other tests still run.
 
 ```bash
 set -a; . ./.env; set +a
 IAM_CLIENT_SECRET="$BFF_CLIENT_SECRET" java -jar examples/authz-demo-app/target/authz-demo-app-2.8.0.jar --spring.profiles.active=dev
 ```
 
-Utenti demo (password `DEMO_USER_PASSWORD` di `.env`): `mario.rossi` (TENANT_A), `anna.bianchi` (TENANT_A e
-TENANT_B), `admin.tenant.a` (amministratore delegato di TENANT_A), `admin.globale` (amministratore globale).
-L'import del realm usa `OVERWRITE_EXISTING`: le modifiche fatte a mano dalla console di Keycloak si perdono al
-riavvio del container. Il client `bff-gateway` accetta il ritorno dal login su `http://localhost:8080` (app demo) e
-`http://localhost:8090` (immagine runtime di Quadrava davanti al BFF); dopo una modifica del realm il container di
-Keycloak va riavviato.
+Demo users (password `DEMO_USER_PASSWORD` from `.env`): `mario.rossi` (TENANT_A), `anna.bianchi` (TENANT_A and
+TENANT_B), `admin.tenant.a` (delegated administrator of TENANT_A), `admin.globale` (global administrator).
+The realm import uses `OVERWRITE_EXISTING`: changes made by hand in the Keycloak console are lost when the container
+restarts. The `bff-gateway` client accepts the return from login on `http://localhost:8080` (demo app) and
+`http://localhost:8090` (Quadrava's runtime image in front of the BFF); after a realm change, restart the Keycloak
+container.
 
-Variabili principali: `IAM_ISSUER_URI`, `IAM_CLIENT_ID`, `IAM_CLIENT_SECRET`, `AUTH_DB_URL`, `AUTH_DB_USER`,
+Main variables: `IAM_ISSUER_URI`, `IAM_CLIENT_ID`, `IAM_CLIENT_SECRET`, `AUTH_DB_URL`, `AUTH_DB_USER`,
 `AUTH_DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `FRONTEND_URL`, `FORWARD_HEADERS_STRATEGY`.
 
-**Windows**: se l'avvio fallisce con `Unable to establish loopback connection` (selector NIO), la cartella temp ha
-un percorso in formato corto 8.3 dove il JDK non riesce a creare il socket AF_UNIX: avviare con
-`-Djdk.net.unixdomain.tmpdir=C:\tmp\ud` (cartella esistente) e, per i test,
-`JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\tmp\ud`.
+**Windows**: if startup fails with `Unable to establish loopback connection` (NIO selector), the temp folder has a
+short 8.3 path where the JDK cannot create the AF_UNIX socket: start with `-Djdk.net.unixdomain.tmpdir=C:\tmp\ud`
+(an existing folder) and, for the tests, `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\tmp\ud`.
 
 ## Release
 
-1. Versione nei pom (`mvn versions:set -DnewVersion=X.Y.Z -DgenerateBackupPoms=false`) e sezione `## [X.Y.Z]`
-   nel CHANGELOG, in un commit su `master`.
+1. Version in the poms (`mvn versions:set -DnewVersion=X.Y.Z -DgenerateBackupPoms=false`) and a `## [X.Y.Z]` section
+   in the CHANGELOG, in one commit on `master`.
 2. `git tag vX.Y.Z && git push origin master vX.Y.Z`.
-3. Il workflow [release.yml](.github/workflows/release.yml) verifica che il tag corrisponda ai pom, esegue i test,
-   pubblica le librerie su GitHub Packages e crea la GitHub Release con le note del CHANGELOG e i jar.
-   Se ci sono i segreti del Central Portal, le pubblica anche su Maven Central con le stesse coordinate
-   (profilo `central`: sorgenti, javadoc, firme GPG).
-4. Riportare `master` alla versione successiva `-SNAPSHOT`.
+3. The [release.yml](.github/workflows/release.yml) workflow checks that the tag matches the poms, runs the tests,
+   publishes the libraries on GitHub Packages and creates the GitHub Release with the CHANGELOG notes and the jars.
+   If the Central Portal secrets are present, it also publishes them on Maven Central with the same coordinates
+   (`central` profile: sources, javadoc, GPG signatures).
+4. Move `master` to the next `-SNAPSHOT` version.
 
-Maven Central, una tantum:
+Maven Central, one-off:
 
-1. Creare un account su central.sonatype.com e verificare il namespace `com.logicwarez`, con un record DNS TXT su
+1. Create an account on central.sonatype.com and verify the `com.logicwarez` namespace with a DNS TXT record on
    `logicwarez.com`.
-2. Generare un token utente sul portale e una chiave GPG, e pubblicare la chiave pubblica su un keyserver
-   (`keyserver.ubuntu.com` o `keys.openpgp.org`).
-3. Nei segreti del repository: `CENTRAL_USERNAME` e `CENTRAL_PASSWORD` (il token del portale), `MAVEN_GPG_KEY` (la
-   chiave privata in formato armored) e `MAVEN_GPG_PASSPHRASE`.
+2. Generate a user token on the portal and a GPG key, and publish the public key on a keyserver
+   (`keyserver.ubuntu.com` or `keys.openpgp.org`).
+3. In the repository secrets: `CENTRAL_USERNAME` and `CENTRAL_PASSWORD` (the portal token), `MAVEN_GPG_KEY` (the
+   private key in armored format) and `MAVEN_GPG_PASSPHRASE`.
 
-Senza i segreti, il workflow salta il passo di Maven Central.
+Without the secrets, the workflow skips the Maven Central step.
 
-## Scelte da validare prima della produzione
+## Choices to validate before production
 
-- **Audit RBAC**: definire conservazione e accesso al registro `rbac_audit` (GDPR).
-- **Logout IAM**: il post logout redirect URI va registrato sul client dello IAM. Il logout avviato altrove
-  (un'altra applicazione, la console dello IAM) non chiude le sessioni del BFF: serve il back-channel logout (non
-  incluso).
-- **Serializzazione JDK** degli attributi di sessione (`TolerantSessionSerializer`): un aggiornamento che cambia le
-  classi in sessione chiude le sessioni aperte, senza errori (l'attributo illeggibile è ignorato e l'utente rifà il
-  login).
+- **RBAC audit**: define retention of and access to the `rbac_audit` log (GDPR).
+- **IAM logout**: the post-logout redirect URI must be registered on the IAM client. A logout started elsewhere
+  (another application, the IAM console) ends the BFF's sessions only with the back-channel logout enabled (see
+  above).
+- **JDK serialization** of session attributes (`TolerantSessionSerializer`): an upgrade that changes the classes in
+  the session ends the open sessions, without errors (the unreadable attribute is ignored and the user logs in
+  again).
 
-## Licenza
+## License
 
 [Mozilla Public License 2.0](LICENSE).

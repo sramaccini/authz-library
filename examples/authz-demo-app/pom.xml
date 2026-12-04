@@ -13,10 +13,10 @@
 
     <artifactId>authz-demo-app</artifactId>
     <name>authz-demo-app</name>
-    <description>Applicazione di esempio: un solo deployable con BFF, RBAC e un'API di dominio.</description>
+    <description>Example application: a single deployable with BFF, RBAC and a domain API.</description>
 
     <properties>
-        <!-- Esempio, non libreria: non si pubblica -->
+        <!-- An example, not a library: not published -->
         <maven.deploy.skip>true</maven.deploy.skip>
     </properties>
 

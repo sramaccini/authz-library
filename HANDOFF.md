@@ -10,7 +10,8 @@ comments, because Flyway checksums include comments; new migrations are written 
 
 ## Status
 
-**2026-11-29 — 2.8.0** (roles list with the base roles, `base` flag in the admin API; 2.7.0 on 2026-11-25:
+**2026-12-17 — 2.9.0** (first release on Maven Central as well, code and docs in English; 2.8.0 on 2026-11-29:
+roles list with the base roles, `base` flag in the admin API; 2.7.0 on 2026-11-25:
 operational roles, one at a time, for Quadrava's ADR-28; 2.6.0 on 2026-11-19: user pseudonymization, email from the
 IAM claim; 2.5.0 on 2026-11-18: token relay, MPL-2.0 license; 2.4.0 on 2026-11-18: recent login, session rate limit;
 2.3.0 on 2026-11-18: the user's sessions, OIDC back-channel logout; 2.2.0 on 2026-11-12: application permissions,
@@ -58,10 +59,12 @@ Done on 2026-11-25 (2.7.0), Quadrava CE's request (ADR-28, operational roles): `
 reference BFF (`reference/bff`) is on 2.7.0.
 
 Done on 2026-11-29 (2.8.0): `GET /authz/roles` with the base roles (`SessionContext.baseRoles`, Quadrava's
-`authz.yaml` 0.2.0) and the `base` flag in the role admin API. OpenDevTrack is on 2.8.0. Publication on Maven
-Central is ready (`central` profile, OpenDevTrack's request A11, issue #29) but off: it waits for the Central Portal
-account, the `com.logicwarez` namespace verified via DNS and the repository secrets (README, "Release" section).
-Until then, GitHub Packages only.
+`authz.yaml` 0.2.0) and the `base` flag in the role admin API. OpenDevTrack is on 2.8.0.
+
+Done on 2026-12-17 (2.9.0): publication on Maven Central (`central` profile, OpenDevTrack's request A11, issue #29).
+Namespace `com.logicwarez` on the Central Portal (DNS TXT on logicwarez.com); the four secrets (`CENTRAL_USERNAME`, `CENTRAL_PASSWORD`,
+`MAVEN_GPG_KEY`, `MAVEN_GPG_PASSPHRASE`) are in the repository; signing key `D4963978522EDA77FD7F323D81F9F19C2ECF6A0B`
+(public part on keyserver.ubuntu.com). Versions published on Central cannot be removed or replaced.
 
 Checks: 88 tests with `mvn install`. `BffContractTest` and `BffBearerTest` exercise the contract over HTTP;
 `RbacPostgresTest`, `RbacSchemaTest`, `BffRedisTest` and `BffBearerRateLimitTest` use real PostgreSQL and Redis with

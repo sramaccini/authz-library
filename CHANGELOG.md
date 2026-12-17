@@ -4,6 +4,11 @@ Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [Seman
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-17
+
+First release also published on **Maven Central** (OpenDevTrack's request A11, issue #29), with the same coordinates
+as GitHub Packages. No API change, no migration.
+
 ### Changed
 
 - Documentation translated into English (README, CHANGELOG, HANDOFF, `docs/`, pom descriptions, admin API summaries

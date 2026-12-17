@@ -28,6 +28,9 @@ token (classic) with `read:packages` in `~/.m2/settings.xml`:
 </servers>
 ```
 
+From 2.9.0 the libraries are also on **Maven Central** with the same coordinates: there, only the `<dependencies>`
+below are needed, without the `<repositories>` block or a token. Earlier versions are on GitHub Packages only.
+
 In the application's `pom.xml`:
 
 ```xml
@@ -42,12 +45,12 @@ In the application's `pom.xml`:
     <dependency>
         <groupId>com.logicwarez.authz</groupId>
         <artifactId>authz-bff</artifactId>   <!-- brings authz-session along -->
-        <version>2.8.0</version>
+        <version>2.9.0</version>
     </dependency>
     <dependency>
         <groupId>com.logicwarez.authz</groupId>
         <artifactId>authz-rbac</artifactId>  <!-- optional: RBAC on PostgreSQL -->
-        <version>2.8.0</version>
+        <version>2.9.0</version>
     </dependency>
 </dependencies>
 ```
@@ -376,7 +379,7 @@ another version). They need Docker running; without Docker they are skipped and 
 
 ```bash
 set -a; . ./.env; set +a
-IAM_CLIENT_SECRET="$BFF_CLIENT_SECRET" java -jar examples/authz-demo-app/target/authz-demo-app-2.8.0.jar --spring.profiles.active=dev
+IAM_CLIENT_SECRET="$BFF_CLIENT_SECRET" java -jar examples/authz-demo-app/target/authz-demo-app-2.9.0.jar --spring.profiles.active=dev
 ```
 
 Demo users (password `DEMO_USER_PASSWORD` from `.env`): `mario.rossi` (TENANT_A), `anna.bianchi` (TENANT_A and

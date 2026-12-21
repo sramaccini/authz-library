@@ -18,7 +18,7 @@
 
     <groupId>com.logicwarez.authz</groupId>
     <artifactId>ms-authz-parent</artifactId>
-    <version>2.9.0</version>
+    <version>2.10.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>ms-authz</name>
     <description>Spring Boot libraries for OIDC login (BFF), a session on Redis and per-tenant RBAC.</description>
@@ -169,7 +169,8 @@
                         <configuration>
                             <publishingServerId>central</publishingServerId>
                             <autoPublish>true</autoPublish>
-                            <waitUntil>published</waitUntil>
+                            <!-- not "published": Central can take longer than the 30 minutes the plugin waits -->
+                            <waitUntil>validated</waitUntil>
                             <excludeArtifacts>
                                 <excludeArtifact>authz-demo-app</excludeArtifact>
                             </excludeArtifacts>

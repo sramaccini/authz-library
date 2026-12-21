@@ -4,6 +4,11 @@ Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions [Seman
 
 ## [Unreleased]
 
+### Fixed
+
+- Release workflow: the Maven Central step waits for validation only, no longer for publication, which can exceed the
+  plugin's 30-minute limit and made the 2.9.0 run fail although the artifacts were published.
+
 ## [2.9.0] - 2026-12-17
 
 First release also published on **Maven Central** (OpenDevTrack's request A11, issue #29), with the same coordinates
